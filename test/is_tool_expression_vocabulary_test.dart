@@ -12,8 +12,13 @@ void main() {
       });
 
       expect(
-        evaluate(expression),
-        isA<Boolean>().having((f) => f.value, 'value', true),
+        expression,
+        equals(
+          EndsWith(
+            text: Lower(Literal(Text('REPORT.DOCX'))),
+            suffix: Literal(Text('.docx')),
+          ),
+        ),
       );
     });
 
@@ -23,8 +28,13 @@ void main() {
       );
 
       expect(
-        evaluate(expression),
-        isA<Boolean>().having((f) => f.value, 'value', true),
+        expression,
+        equals(
+          EndsWith(
+            text: Lower(Literal(Text('REPORT.DOCX'))),
+            suffix: Literal(Text('.docx')),
+          ),
+        ),
       );
     });
 
@@ -34,20 +44,19 @@ void main() {
       );
 
       expect(
-        evaluate(expression),
-        isA<Boolean>().having((f) => f.value, 'value', true),
+        expression,
+        equals(
+          EndsWith(
+            text: Lower(Literal(Text('REPORT.DOCX'))),
+            suffix: Literal(Text('.docx')),
+          ),
+        ),
       );
     });
 
     test('a bare string is text, and true is a boolean', () {
-      expect(
-        evaluate(parse('"hi"')),
-        isA<Text>().having((t) => t.text, 'text', 'hi'),
-      );
-      expect(
-        evaluate(parse('true')),
-        isA<Boolean>().having((f) => f.value, 'value', true),
-      );
+      expect(parse('"hi"'), equals(Literal(Text('hi'))));
+      expect(parse('true'), equals(Literal(Boolean(true))));
     });
 
     test('text that is not JSON, or names a key twice, is refused', () {
