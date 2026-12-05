@@ -1,6 +1,7 @@
 import 'package:checked_json/checked_json.dart';
 
 import 'expression.dart';
+import 'parameter_name.dart';
 import 'value.dart';
 
 /// The expression the JSON text [json] spells.
@@ -22,29 +23,71 @@ Expression _parse(Object? json, String at) => switch (json) {
   String s => Literal(Text(s)),
   bool b => Literal(Boolean(b)),
   _ => switch (JsonObject.parse(json)) {
-    final o? => _parseOperation(o, at),
+    final o? => _parseKeyedExpression(o, at),
     null => throw FormatException('TEL found invalid JSON at: $at'),
   },
 };
 
-Expression _parseOperation(JsonObject o, [String at = '']) =>
+Expression _parseKeyedExpression(JsonObject o, [String at = '']) =>
     switch (o.keys.toList()) {
-      ['lower'] => Lower(_parse(o['lower'], '$at/lower')),
-      ['endsWith'] => _parseEndsWith(o, at: '$at/endsWith'),
+      ['lower'] => _parseLower(o, '$at/lower'),
+      ['endsWith'] => _parseEndsWith(o, '$at/endsWith'),
+      ['parameterReference'] => _parseParameterReference(
+        o,
+        '$at/parameterReference',
+      ),
       _ => throw FormatException('No valid operation found, at: $at'),
     };
 
-EndsWith _parseEndsWith(JsonObject o, {String at = ''}) {
-  final paramsObject = JsonObject.parse(o['endsWith']);
+Lower _parseLower(JsonObject o, [String at = '']) {
+  final operandObject = JsonObject.parse(o['lower']);
 
-  if (paramsObject is! JsonObject || paramsObject.length != 2) {
+  if (operandObject is! JsonObject || operandObject.length != 1) {
+    throw FormatException(
+      "Lower takes a JSON object with 1 key/value pair, at: $at",
+    );
+  }
+
+  return Lower(text: _parse(operandObject['text'], '$at/text'));
+}
+
+EndsWith _parseEndsWith(JsonObject o, [String at = '']) {
+  final operandsObject = JsonObject.parse(o['endsWith']);
+
+  if (operandsObject is! JsonObject || operandsObject.length != 2) {
     throw FormatException(
       "EndsWith takes a JSON object with 2 key/value pairs, at: $at",
     );
   }
 
   return EndsWith(
-    text: _parse(paramsObject['text'], '$at/text'),
-    suffix: _parse(paramsObject['suffix'], '$at/suffix'),
+    text: _parse(operandsObject['text'], '$at/text'),
+    suffix: _parse(operandsObject['suffix'], '$at/suffix'),
   );
+}
+
+ParameterReference _parseParameterReference(JsonObject o, [String at = '']) {
+  final operandObject = JsonObject.parse(o['parameterReference']);
+
+  if (operandObject is! JsonObject || operandObject.length != 1) {
+    throw FormatException(
+      "ParameterReference takes a JSON object with 1 key/value pair, at: $at",
+    );
+  }
+
+  final parameterNameString = operandObject['parameter'];
+
+  if (parameterNameString is! String) {
+    throw FormatException("Parameter name must be a String, at: $at/parameter");
+  }
+
+  final parameterName = ParameterName.parse(parameterNameString);
+
+  if (parameterName == null) {
+    throw FormatException(
+      'parameter is not a valid name (1 to 30 characters), at: $at/parameter',
+    );
+  }
+
+  return ParameterReference(parameter: parameterName);
 }

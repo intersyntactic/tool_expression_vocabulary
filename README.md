@@ -17,10 +17,46 @@ Here "JSON" is the text, never the decoded maps and lists. `parse` takes a
 `String` of JSON; `parseDecoded` takes a value something else already
 decoded, such as an expression inside a larger document.
 
-Each operation is an object with one key, its name:
+## How an expression is written
+
+A JSON string or boolean on its own is a literal: `"report.pdf"`, `true`.
+
+Every other expression is a keyed expression: an object with exactly one
+key, and the key says which kind of expression it is.
+
+Under the key is always an object of named operands, even when there is
+only one. The names say which operand is which, so they can be written in
+any order, and every kind of expression has the same shape:
 
 ```json
+{"lower": {"text": "REPORT.PDF"}}
+{"lower": {"text": {"lower": {"text": "Report.PDF"}}}}
 {"endsWith": {"text": "report.pdf", "suffix": ".pdf"}}
+{"endsWith": {"suffix": ".pdf", "text": "report.pdf"}}
 ```
 
-A refusal names where in the tree it happened, as a JSON Pointer.
+The key is the Dart class's name and each operand's name is the Dart
+field's, both starting lower-case: `{"endsWith": {"text": …, "suffix": …}}`
+reads back as `EndsWith(text: …, suffix: …)`.
+
+Every new kind of expression follows these rules, so a reader who knows one
+kind can read them all.
+
+## Operands, parameters and arguments
+
+These three words mean different things here, and each means only one:
+
+- An **operand** is what an expression works on: `endsWith`'s `text` and
+  `suffix`, or `lower`'s `text`.
+- A **parameter** is what a tool declares it takes, such as `number` on a
+  tool that closes an issue. An expression refers to one by name:
+  `{"parameterReference": {"parameter": "number"}}`.
+- An **argument** is the value a call supplies for a parameter, such as `42`.
+  Arguments never appear in an expression: filling a tool's template
+  replaces each parameter reference with its argument, outside this package.
+
+## Refusals
+
+`parse` refuses anything that is not an expression with a
+`FormatException`, and names where in the tree it happened as a JSON
+Pointer, such as `/endsWith/text/lower/text`.

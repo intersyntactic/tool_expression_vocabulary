@@ -6,3 +6,4 @@ library;
 export 'src/value.dart';
 export 'src/expression.dart';
 export 'src/parse.dart';
+export 'src/parameter_name.dart';
