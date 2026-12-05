@@ -33,7 +33,12 @@ any order, and every kind of expression has the same shape:
 {"lower": {"text": {"lower": {"text": "Report.PDF"}}}}
 {"endsWith": {"text": "report.pdf", "suffix": ".pdf"}}
 {"endsWith": {"suffix": ".pdf", "text": "report.pdf"}}
+{"listOf": {"items": ["report", {"lower": {"text": "Q4"}}]}}
 ```
+
+A bare JSON array is not an expression: a list is written with `listOf`,
+whose `items` are expressions. It holds at most 100 of them
+(`ListOf.maxItems`), and may be empty.
 
 The key is the Dart class's name and each operand's name is the Dart
 field's, both starting lower-case: `{"endsWith": {"text": …, "suffix": …}}`

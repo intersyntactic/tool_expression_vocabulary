@@ -36,6 +36,7 @@ Expression _parseKeyedExpression(JsonObject o, [String at = '']) =>
         o,
         '$at/parameterReference',
       ),
+      ['listOf'] => _parseListOf(o, '$at/listOf'),
       _ => throw FormatException('No valid operation found, at: $at'),
     };
 
@@ -90,4 +91,32 @@ ParameterReference _parseParameterReference(JsonObject o, [String at = '']) {
   }
 
   return ParameterReference(parameter: parameterName);
+}
+
+ListOf _parseListOf(JsonObject o, [String at = '']) {
+  final operandObject = JsonObject.parse(o['listOf']);
+
+  if (operandObject is! JsonObject || operandObject.length != 1) {
+    throw FormatException(
+      "ListOf takes a JSON object with 1 key/value pair, at: $at",
+    );
+  }
+
+  final items = operandObject['items'];
+
+  if (items is! List<Object?>) {
+    throw FormatException("items must be a JSON array, at: $at/items");
+  }
+
+  if (items.length > ListOf.maxItems) {
+    throw FormatException(
+      'items holds more than ${ListOf.maxItems}, at: $at/items',
+    );
+  }
+
+  return ListOf(
+    items: [
+      for (var i = 0; i < items.length; i++) _parse(items[i], '$at/items/$i'),
+    ],
+  );
 }
