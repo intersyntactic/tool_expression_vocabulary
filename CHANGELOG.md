@@ -7,3 +7,8 @@
   `EndsWith`), and `parse` and `parseDecoded`.
 - Values and expressions compare by what they hold: two trees built the same
   way are `==` and share a `hashCode`.
+- Every keyed expression holds an object of named operands, even with one
+  operand: `{"lower": {"text": …}}`, and `Lower` takes `text:`.
+- `ParameterReference`, written `{"parameterReference": {"parameter": "<name>"}}`:
+  a reference to a parameter the tool declares. `ParameterName` is 1 to 30
+  characters.
