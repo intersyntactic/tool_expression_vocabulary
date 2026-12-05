@@ -1,4 +1,6 @@
+import 'entries_equal.dart';
 import 'items_equal.dart';
+import 'record_key.dart';
 
 /// What an expression works out to.
 sealed class Value {
@@ -46,4 +48,20 @@ final class ListValue extends Value {
 
   @override
   int get hashCode => Object.hashAll(items);
+}
+
+/// Values under keys.
+final class RecordValue extends Value {
+  /// A copy of [entries] that no one can change.
+  RecordValue(Map<RecordKey, Value> entries)
+    : entries = Map.unmodifiable(entries);
+
+  final Map<RecordKey, Value> entries;
+
+  @override
+  bool operator ==(Object other) =>
+      other is RecordValue && entriesEqual(other.entries, entries);
+
+  @override
+  int get hashCode => entriesHash(entries);
 }

@@ -34,11 +34,18 @@ any order, and every kind of expression has the same shape:
 {"endsWith": {"text": "report.pdf", "suffix": ".pdf"}}
 {"endsWith": {"suffix": ".pdf", "text": "report.pdf"}}
 {"listOf": {"items": ["report", {"lower": {"text": "Q4"}}]}}
+{"recordOf": {"entries": {"name": "report", "draft": true}}}
 ```
 
 A bare JSON array is not an expression: a list is written with `listOf`,
 whose `items` are expressions. It holds at most 100 of them
 (`ListOf.maxItems`), and may be empty.
+
+A JSON object is a keyed expression, not a record: a record is written with
+`recordOf`, whose `entries` are an object of expressions under keys. It
+holds at most 100 entries (`RecordOf.maxEntries`), and may be empty. Each
+key is 1 to 64 code points (`RecordKey.maxLength`). The order of entries does not
+matter: two records with the same entries are equal.
 
 The key is the Dart class's name and each operand's name is the Dart
 field's, both starting lower-case: `{"endsWith": {"text": …, "suffix": …}}`
@@ -64,4 +71,6 @@ These three words mean different things here, and each means only one:
 
 `parse` refuses anything that is not an expression with a
 `FormatException`, and names where in the tree it happened as a JSON
-Pointer, such as `/endsWith/text/lower/text`.
+Pointer, such as `/endsWith/text/lower/text`. A record key in a location is
+escaped as JSON Pointer requires: `~` becomes `~0` and `/` becomes `~1`, so
+the entry under `a/b` is at `/recordOf/entries/a~1b`.

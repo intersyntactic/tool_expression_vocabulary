@@ -1,5 +1,7 @@
+import 'entries_equal.dart';
 import 'items_equal.dart';
 import 'parameter_name.dart';
+import 'record_key.dart';
 import 'value.dart';
 
 /// A question whose answer is a [Value]: worked out by `evaluate`.
@@ -85,4 +87,37 @@ final class ListOf extends Expression {
 
   @override
   int get hashCode => Object.hashAll(items);
+}
+
+/// A record whose entry under each key is the answer of that key's
+/// expression in [entries].
+final class RecordOf extends Expression {
+  RecordOf._(Map<RecordKey, Expression> entries)
+    : entries = Map.unmodifiable(entries);
+
+  /// The most entries a record holds.
+  static const maxEntries = 100;
+
+  /// A record of [entries], or null when there are more than [maxEntries].
+  static RecordOf? withEntries(Map<RecordKey, Expression> entries) =>
+      entries.length <= maxEntries ? RecordOf._(entries) : null;
+
+  /// A record of [entries]. An [ArgumentError] when there are more than
+  /// [maxEntries].
+  factory RecordOf({required Map<RecordKey, Expression> entries}) =>
+      withEntries(entries) ??
+      (throw ArgumentError.value(
+        entries.length,
+        'entries',
+        'is over $maxEntries',
+      ));
+
+  final Map<RecordKey, Expression> entries;
+
+  @override
+  bool operator ==(Object other) =>
+      other is RecordOf && entriesEqual(other.entries, entries);
+
+  @override
+  int get hashCode => entriesHash(entries);
 }

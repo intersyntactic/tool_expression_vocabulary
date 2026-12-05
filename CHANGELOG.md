@@ -16,3 +16,8 @@
   expressions (`ListOf.maxItems`), possibly empty. It works out to a
   `ListValue`. Both copy their items, so changing the list passed in changes
   neither.
+- `RecordOf`, written `{"recordOf": {"entries": {"<key>": <expression>, …}}}`:
+  up to 100 expressions (`RecordOf.maxEntries`) under keys, possibly none.
+  It works out to a `RecordValue`. A `RecordKey` is 1 to 64 code points.
+  Records compare by their entries in any order, and copy their entries.
+  A refusal inside one names the key, escaped as JSON Pointer requires.
