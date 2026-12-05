@@ -12,3 +12,7 @@
 - `ParameterReference`, written `{"parameterReference": {"parameter": "<name>"}}`:
   a reference to a parameter the tool declares. `ParameterName` is 1 to 30
   characters.
+- `ListOf`, written `{"listOf": {"items": [...]}}`: a list of up to 100
+  expressions (`ListOf.maxItems`), possibly empty. It works out to a
+  `ListValue`. Both copy their items, so changing the list passed in changes
+  neither.

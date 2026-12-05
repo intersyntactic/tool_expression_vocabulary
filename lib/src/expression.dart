@@ -1,5 +1,6 @@
-import 'value.dart';
+import 'items_equal.dart';
 import 'parameter_name.dart';
+import 'value.dart';
 
 /// A question whose answer is a [Value]: worked out by `evaluate`.
 sealed class Expression {
@@ -18,7 +19,7 @@ final class Literal extends Expression {
   int get hashCode => value.hashCode;
 }
 
-/// The result of [expression], converted to lower case.
+/// The result of [text], converted to lower case.
 final class Lower extends Expression {
   const Lower({required this.text});
   final Expression text;
@@ -57,4 +58,31 @@ final class ParameterReference extends Expression {
 
   @override
   int get hashCode => parameter.hashCode;
+}
+
+/// A list of the answers of [items], in order.
+final class ListOf extends Expression {
+  ListOf._(List<Expression> items) : items = List.unmodifiable(items);
+
+  /// The most items a list holds.
+  static const maxItems = 100;
+
+  /// A list of [items], or null when there are more than [maxItems].
+  static ListOf? withItems(List<Expression> items) =>
+      items.length <= maxItems ? ListOf._(items) : null;
+
+  /// A list of [items]. An [ArgumentError] when there are more than
+  /// [maxItems].
+  factory ListOf({required List<Expression> items}) =>
+      withItems(items) ??
+      (throw ArgumentError.value(items.length, 'items', 'is over $maxItems'));
+
+  final List<Expression> items;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ListOf && itemsEqual(other.items, items);
+
+  @override
+  int get hashCode => Object.hashAll(items);
 }

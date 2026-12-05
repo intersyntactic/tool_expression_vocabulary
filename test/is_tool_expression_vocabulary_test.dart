@@ -220,4 +220,141 @@ void main() {
       }
     });
   });
+
+  group('lists', () {
+    final title = ParameterReference(parameter: ParameterName.of('title'));
+
+    test('reads a list of expressions, in order', () {
+      expect(
+        parse(
+          '{"listOf": {"items": ["report", '
+          '{"parameterReference": {"parameter": "title"}}]}}',
+        ),
+        equals(ListOf(items: [Literal(Text('report')), title])),
+      );
+    });
+
+    test('reads an empty list, and a list inside a list', () {
+      expect(parse('{"listOf": {"items": []}}'), equals(ListOf(items: [])));
+      expect(
+        parse('{"listOf": {"items": [{"listOf": {"items": [true]}}]}}'),
+        equals(
+          ListOf(
+            items: [
+              ListOf(items: [Literal(Boolean(true))]),
+            ],
+          ),
+        ),
+      );
+    });
+
+    test('100 items are read; 101 are refused at /listOf/items', () {
+      List<Object?> strings(int n) => [for (var i = 0; i < n; i++) '$i'];
+
+      expect(
+        parseDecoded({
+          'listOf': {'items': strings(100)},
+        }),
+        isA<ListOf>().having((l) => l.items, 'items', hasLength(100)),
+      );
+      expect(
+        () => parseDecoded({
+          'listOf': {'items': strings(101)},
+        }),
+        throwsA(
+          isA<FormatException>().having(
+            (e) => e.message,
+            'message',
+            contains('/listOf/items'),
+          ),
+        ),
+      );
+    });
+
+    test('a bad item is refused at its place in the list', () {
+      expect(
+        () => parseDecoded({
+          'listOf': {
+            'items': [
+              'ok',
+              {'shout': 'a'},
+            ],
+          },
+        }),
+        throwsA(
+          isA<FormatException>().having(
+            (e) => e.message,
+            'message',
+            contains('/listOf/items/1'),
+          ),
+        ),
+      );
+    });
+
+    test('a list that is not one named array of items is refused', () {
+      final refused = <Object?>[
+        ['a', 'b'], // a bare array
+        {
+          'listOf': ['a', 'b'],
+        }, // the items, but not named
+        {
+          'listOf': {'items': 'a'},
+        }, // items that are not an array
+        {
+          'listOf': {'item': <Object?>[]},
+        }, // an operand it doesn't know
+        {
+          'listOf': {'items': <Object?>[], 'extra': 'x'},
+        }, // an operand too many
+      ];
+
+      for (final json in refused) {
+        expect(
+          () => parseDecoded(json),
+          throwsFormatException,
+          reason: '$json',
+        );
+      }
+    });
+
+    test('lists compare by their items, in order', () {
+      final a = Literal(Text('a'));
+      final b = Literal(Text('b'));
+
+      expect(ListOf(items: [a, b]), equals(ListOf(items: [a, b])));
+      expect(
+        ListOf(items: [a, b]).hashCode,
+        equals(ListOf(items: [a, b]).hashCode),
+      );
+      expect(ListOf(items: [a, b]), isNot(equals(ListOf(items: [b, a]))));
+      expect(
+        ListValue([Text('a'), Boolean(true)]),
+        equals(ListValue([Text('a'), Boolean(true)])),
+      );
+      expect(ListValue([Text('a')]), isNot(equals(ListValue([]))));
+    });
+
+    test('changing the list passed in changes neither', () {
+      final expressions = <Expression>[Literal(Text('a'))];
+      final list = ListOf(items: expressions);
+      expressions.add(Literal(Text('b')));
+      expect(list.items, hasLength(1));
+
+      final values = <Value>[Text('a')];
+      final value = ListValue(values);
+      values.add(Text('b'));
+      expect(value.items, hasLength(1));
+    });
+
+    test('building a list over the cap in Dart is a programming error', () {
+      expect(
+        () => ListOf(items: [for (var i = 0; i < 101; i++) Literal(Text('x'))]),
+        throwsArgumentError,
+      );
+      expect(
+        ListOf.withItems([for (var i = 0; i < 101; i++) Literal(Text('x'))]),
+        isNull,
+      );
+    });
+  });
 }

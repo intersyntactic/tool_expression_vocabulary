@@ -1,3 +1,5 @@
+import 'items_equal.dart';
+
 /// What an expression works out to.
 sealed class Value {
   const Value();
@@ -29,4 +31,19 @@ final class Text extends Value {
 
   @override
   int get hashCode => text.hashCode;
+}
+
+/// Values in order.
+final class ListValue extends Value {
+  /// A copy of [items] that no one can change.
+  ListValue(List<Value> items) : items = List.unmodifiable(items);
+
+  final List<Value> items;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ListValue && itemsEqual(other.items, items);
+
+  @override
+  int get hashCode => Object.hashAll(items);
 }
