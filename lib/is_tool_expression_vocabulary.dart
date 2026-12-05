@@ -7,3 +7,4 @@ export 'src/value.dart';
 export 'src/expression.dart';
 export 'src/parse.dart';
 export 'src/parameter_name.dart';
+export 'src/record_key.dart';

@@ -2,6 +2,7 @@ import 'package:checked_json/checked_json.dart';
 
 import 'expression.dart';
 import 'parameter_name.dart';
+import 'record_key.dart';
 import 'value.dart';
 
 /// The expression the JSON text [json] spells.
@@ -37,6 +38,7 @@ Expression _parseKeyedExpression(JsonObject o, [String at = '']) =>
         '$at/parameterReference',
       ),
       ['listOf'] => _parseListOf(o, '$at/listOf'),
+      ['recordOf'] => _parseRecordOf(o, '$at/recordOf'),
       _ => throw FormatException('No valid operation found, at: $at'),
     };
 
@@ -120,3 +122,46 @@ ListOf _parseListOf(JsonObject o, [String at = '']) {
     ],
   );
 }
+
+RecordOf _parseRecordOf(JsonObject o, [String at = '']) {
+  final operandObject = JsonObject.parse(o['recordOf']);
+
+  if (operandObject is! JsonObject || operandObject.length != 1) {
+    throw FormatException(
+      "RecordOf takes a JSON object with 1 key/value pair, at: $at",
+    );
+  }
+
+  final entriesObject = JsonObject.parse(operandObject['entries']);
+
+  if (entriesObject is! JsonObject) {
+    throw FormatException("entries must be a JSON object, at: $at/entries");
+  }
+
+  if (entriesObject.length > RecordOf.maxEntries) {
+    throw FormatException(
+      'entries holds more than ${RecordOf.maxEntries}, at: $at/entries',
+    );
+  }
+
+  return RecordOf(
+    entries: {
+      for (final MapEntry(:key, :value) in entriesObject.entries)
+        _parseRecordKey(key, '$at/entries/${_pointerToken(key)}'): _parse(
+          value,
+          '$at/entries/${_pointerToken(key)}',
+        ),
+    },
+  );
+}
+
+RecordKey _parseRecordKey(String key, String at) =>
+    RecordKey.parse(key) ??
+    (throw FormatException(
+      'key is not 1 to ${RecordKey.maxLength} code points, at: $at',
+    ));
+
+/// [key] as one JSON Pointer reference token: `~` becomes `~0`, then `/`
+/// becomes `~1`.
+String _pointerToken(String key) =>
+    key.replaceAll('~', '~0').replaceAll('/', '~1');

@@ -357,4 +357,206 @@ void main() {
       );
     });
   });
+
+  group('records', () {
+    final title = ParameterReference(parameter: ParameterName.of('title'));
+
+    Matcher refusedAt(String location) => throwsA(
+      isA<FormatException>().having(
+        (e) => e.message,
+        'message',
+        endsWith('at: $location'),
+      ),
+    );
+
+    test('reads a record of expressions under keys', () {
+      expect(
+        parse(
+          '{"recordOf": {"entries": {"name": "report", '
+          '"title": {"parameterReference": {"parameter": "title"}}}}}',
+        ),
+        equals(
+          RecordOf(
+            entries: {
+              RecordKey.of('name'): Literal(Text('report')),
+              RecordKey.of('title'): title,
+            },
+          ),
+        ),
+      );
+    });
+
+    test('reads an empty record, and lists and records inside one', () {
+      expect(
+        parse('{"recordOf": {"entries": {}}}'),
+        equals(RecordOf(entries: {})),
+      );
+      expect(
+        parse(
+          '{"recordOf": {"entries": {'
+          '"tags": {"listOf": {"items": ["a"]}}, '
+          '"inner": {"recordOf": {"entries": {"on": true}}}}}}',
+        ),
+        equals(
+          RecordOf(
+            entries: {
+              RecordKey.of('tags'): ListOf(items: [Literal(Text('a'))]),
+              RecordKey.of('inner'): RecordOf(
+                entries: {RecordKey.of('on'): Literal(Boolean(true))},
+              ),
+            },
+          ),
+        ),
+      );
+    });
+
+    test('a key written twice is refused', () {
+      expect(
+        () => parse('{"recordOf": {"entries": {"a": "x", "a": "y"}}}'),
+        throwsFormatException,
+      );
+    });
+
+    test('100 entries are read; 101 are refused at /recordOf/entries', () {
+      Map<String, Object?> strings(int n) => {
+        for (var i = 0; i < n; i++) 'k$i': '$i',
+      };
+
+      expect(
+        parseDecoded({
+          'recordOf': {'entries': strings(100)},
+        }),
+        isA<RecordOf>().having((r) => r.entries, 'entries', hasLength(100)),
+      );
+      expect(
+        () => parseDecoded({
+          'recordOf': {'entries': strings(101)},
+        }),
+        refusedAt('/recordOf/entries'),
+      );
+    });
+
+    test('keys of 1 to 64 code points are read; others are refused', () {
+      final longest = '🙂' * 64; // 64 code points, 128 UTF-16 units
+      expect(
+        parseDecoded({
+          'recordOf': {
+            'entries': {longest: 'x'},
+          },
+        }),
+        equals(RecordOf(entries: {RecordKey.of(longest): Literal(Text('x'))})),
+      );
+      expect(
+        () => parseDecoded({
+          'recordOf': {
+            'entries': {'a' * 65: 'x'},
+          },
+        }),
+        refusedAt('/recordOf/entries/${'a' * 65}'),
+      );
+      expect(
+        () => parseDecoded({
+          'recordOf': {
+            'entries': {'': 'x'},
+          },
+        }),
+        refusedAt('/recordOf/entries/'),
+      );
+    });
+
+    test('a bad entry is refused under its key, with ~ and / escaped', () {
+      expect(
+        () => parseDecoded({
+          'recordOf': {
+            'entries': {
+              'ok': 'fine',
+              'a/b~c': {'shout': 'a'},
+            },
+          },
+        }),
+        refusedAt('/recordOf/entries/a~1b~0c'),
+      );
+    });
+
+    test('a record that is not one named object of entries is refused', () {
+      final refused = <Object?>[
+        {
+          'recordOf': {'a': 'b'},
+        }, // the entries, but not named
+        {
+          'recordOf': {'entries': 'a'},
+        }, // entries that are not an object
+        {
+          'recordOf': {'entries': <Object?>[]},
+        }, // entries as an array
+        {
+          'recordOf': {'entry': <String, Object?>{}},
+        }, // an operand it doesn't know
+        {
+          'recordOf': {'entries': <String, Object?>{}, 'extra': 'x'},
+        }, // an operand too many
+      ];
+
+      for (final json in refused) {
+        expect(
+          () => parseDecoded(json),
+          throwsFormatException,
+          reason: '$json',
+        );
+      }
+    });
+
+    test('records compare by their entries, in any order', () {
+      final a = Literal(Text('a'));
+      final b = Literal(Text('b'));
+      final x = RecordKey.of('x');
+      final y = RecordKey.of('y');
+
+      expect(
+        RecordOf(entries: {x: a, y: b}),
+        equals(RecordOf(entries: {y: b, x: a})),
+      );
+      expect(
+        RecordOf(entries: {x: a, y: b}).hashCode,
+        equals(RecordOf(entries: {y: b, x: a}).hashCode),
+      );
+      expect(
+        RecordOf(entries: {x: a, y: b}),
+        isNot(equals(RecordOf(entries: {x: b, y: a}))),
+      );
+      expect(
+        RecordOf(entries: {x: a}),
+        isNot(equals(RecordOf(entries: {y: a}))),
+      );
+      expect(
+        RecordValue({x: Text('a'), y: Boolean(true)}),
+        equals(RecordValue({y: Boolean(true), x: Text('a')})),
+      );
+      expect(RecordValue({x: Text('a')}), isNot(equals(RecordValue({}))));
+    });
+
+    test('changing the map passed in changes neither', () {
+      final expressions = <RecordKey, Expression>{
+        RecordKey.of('a'): Literal(Text('a')),
+      };
+      final record = RecordOf(entries: expressions);
+      expressions[RecordKey.of('b')] = Literal(Text('b'));
+      expect(record.entries, hasLength(1));
+
+      final values = <RecordKey, Value>{RecordKey.of('a'): Text('a')};
+      final value = RecordValue(values);
+      values[RecordKey.of('b')] = Text('b');
+      expect(value.entries, hasLength(1));
+    });
+
+    test('building over a cap in Dart is a programming error', () {
+      final tooMany = {
+        for (var i = 0; i < 101; i++) RecordKey.of('k$i'): Literal(Text('x')),
+      };
+      expect(() => RecordOf(entries: tooMany), throwsArgumentError);
+      expect(RecordOf.withEntries(tooMany), isNull);
+      expect(() => RecordKey.of(''), throwsArgumentError);
+      expect(RecordKey.parse('a' * 65), isNull);
+    });
+  });
 }
