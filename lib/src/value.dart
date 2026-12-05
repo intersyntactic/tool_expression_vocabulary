@@ -35,6 +35,35 @@ final class Text extends Value {
   int get hashCode => text.hashCode;
 }
 
+/// A whole number from -[max] to [max].
+final class WholeNumber extends Value {
+  const WholeNumber._(this.value);
+
+  /// 2^53 - 1, the largest whole number every platform holds exactly; a web
+  /// build reads anything past it as the nearest double.
+  static const max = 9007199254740991;
+
+  static bool _valid(int value) => value >= -max && value <= max;
+
+  /// The whole number [value], or null when it is past ±[max].
+  static WholeNumber? parse(int value) =>
+      _valid(value) ? WholeNumber._(value) : null;
+
+  /// The whole number [value]. An [ArgumentError] when it is past ±[max].
+  factory WholeNumber.of(int value) =>
+      parse(value) ??
+      (throw ArgumentError.value(value, 'value', 'is past ±$max'));
+
+  final int value;
+
+  @override
+  bool operator ==(Object other) =>
+      other is WholeNumber && other.value == value;
+
+  @override
+  int get hashCode => value.hashCode;
+}
+
 /// Values in order.
 final class ListValue extends Value {
   /// A copy of [items] that no one can change.
