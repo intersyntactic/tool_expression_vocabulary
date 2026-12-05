@@ -19,7 +19,10 @@ decoded, such as an expression inside a larger document.
 
 ## How an expression is written
 
-A JSON string or boolean on its own is a literal: `"report.pdf"`, `true`.
+A JSON string, boolean or whole number on its own is a literal: `"report.pdf"`,
+`true`, `3`. A whole number is at most ±9007199254740991 (2^53 - 1,
+`WholeNumber.max`), the largest every platform holds exactly. `3.0` is read as
+`3`, and a fraction such as `2.5` is refused.
 
 Every other expression is a keyed expression: an object with exactly one
 key, and the key says which kind of expression it is.
