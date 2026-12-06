@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## 0.1.0
 
 - TEL's stage-1 expressions, moved from tool_expression_language: `Value`
   (`Text`, `Boolean`), the sealed `Expression` (`Literal`, `Lower`,
@@ -21,3 +21,6 @@
   It works out to a `RecordValue`. A `RecordKey` is 1 to 64 code points.
   Records compare by their entries in any order, and copy their entries.
   A refusal inside one names the key, escaped as JSON Pointer requires.
+- `WholeNumber`, written as a bare JSON number: a whole number from
+  -(2^53 - 1) to 2^53 - 1 (`WholeNumber.max`). `3.0` reads as `3`, as
+  checked_json reads one; a fraction such as `2.5` is refused.
