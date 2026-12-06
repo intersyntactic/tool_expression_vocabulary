@@ -23,11 +23,23 @@ Expression parseDecoded(Object? value) => _parse(value, '');
 Expression _parse(Object? json, String at) => switch (json) {
   String s => Literal(Text(s)),
   bool b => Literal(Boolean(b)),
+  num n => Literal(_parseWholeNumber(n, at)),
   _ => switch (JsonObject.parse(json)) {
     final o? => _parseKeyedExpression(o, at),
     null => throw FormatException('TEL found invalid JSON at: $at'),
   },
 };
+
+/// [n] as a [WholeNumber]: `3`, or `3.0` as checked_json's [wholeNumber]
+/// reads one, but never `3.5`, and never past ±[WholeNumber.max].
+WholeNumber _parseWholeNumber(num n, String at) =>
+    switch (wholeNumber(n)) {
+      final i? => WholeNumber.parse(i),
+      null => null,
+    } ??
+    (throw FormatException(
+      'a number must be whole and at most ±${WholeNumber.max}, at: $at',
+    ));
 
 Expression _parseKeyedExpression(JsonObject o, [String at = '']) =>
     switch (o.keys.toList()) {

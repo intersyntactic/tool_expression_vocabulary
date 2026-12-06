@@ -95,7 +95,7 @@ void main() {
           },
         }, // a bad expression inside a good one
         ['lower', 'a'], // a list is a sequence, never an operation
-        42, // no numbers yet
+        2.5, // only whole numbers
         null,
       ];
 
@@ -128,6 +128,85 @@ void main() {
           ),
         ),
       );
+    });
+  });
+
+  group('whole numbers', () {
+    test('a bare JSON integer is a whole number', () {
+      expect(parse('2'), equals(Literal(WholeNumber.of(2))));
+      expect(parse('-3'), equals(Literal(WholeNumber.of(-3))));
+      expect(parse('0'), equals(Literal(WholeNumber.of(0))));
+    });
+
+    test('3.0 is the whole number 3, as checked_json reads one', () {
+      expect(parse('3.0'), equals(Literal(WholeNumber.of(3))));
+      expect(parseDecoded(3.0), equals(Literal(WholeNumber.of(3))));
+    });
+
+    test('reads one inside a list and a record', () {
+      expect(
+        parse(
+          '{"listOf": {"items": [1, {"recordOf": {"entries": {"n": 2}}}]}}',
+        ),
+        equals(
+          ListOf(
+            items: [
+              Literal(WholeNumber.of(1)),
+              RecordOf(
+                entries: {RecordKey.of('n'): Literal(WholeNumber.of(2))},
+              ),
+            ],
+          ),
+        ),
+      );
+    });
+
+    test('±(2^53 - 1) is taken, and one past it is refused', () {
+      expect(
+        parse('9007199254740991'),
+        equals(Literal(WholeNumber.of(WholeNumber.max))),
+      );
+      expect(
+        parse('-9007199254740991'),
+        equals(Literal(WholeNumber.of(-WholeNumber.max))),
+      );
+      // Past the bound in text, checked_json refuses before TEL sees it.
+      expect(() => parse('9007199254740992'), throwsFormatException);
+      // Already decoded, TEL refuses it itself.
+      for (final n in [
+        WholeNumber.max + 1,
+        -WholeNumber.max - 1,
+        9007199254740992.0,
+      ]) {
+        expect(() => parseDecoded(n), throwsFormatException, reason: '$n');
+      }
+    });
+
+    test('a fraction is refused and the refusal says where', () {
+      expect(() => parse('2.5'), throwsFormatException);
+      expect(
+        () => parse('{"listOf": {"items": [1, 2.5]}}'),
+        throwsA(
+          isA<FormatException>().having(
+            (e) => e.message,
+            'message',
+            contains('/listOf/items/1'),
+          ),
+        ),
+      );
+    });
+
+    test('WholeNumber is built only within ±max', () {
+      expect(WholeNumber.parse(WholeNumber.max + 1), isNull);
+      expect(WholeNumber.parse(-WholeNumber.max - 1), isNull);
+      expect(() => WholeNumber.of(WholeNumber.max + 1), throwsArgumentError);
+      expect(WholeNumber.parse(-WholeNumber.max)?.value, -WholeNumber.max);
+    });
+
+    test('equal whole numbers are equal, and differ from text', () {
+      expect(WholeNumber.of(2), equals(WholeNumber.of(2)));
+      expect(WholeNumber.of(2).hashCode, WholeNumber.of(2).hashCode);
+      expect(WholeNumber.of(2), isNot(equals(Text('2'))));
     });
   });
 
