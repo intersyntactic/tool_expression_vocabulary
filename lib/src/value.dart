@@ -7,8 +7,14 @@ sealed class Value {
   const Value();
 }
 
+/// A value an expression can hold written inside it, as a `Literal` does:
+/// written bare in JSON, as a string, boolean or number.
+sealed class LiteralValue extends Value {
+  const LiteralValue();
+}
+
 /// True or false.
-final class Boolean extends Value {
+final class Boolean extends LiteralValue {
   final bool value;
   const Boolean(this.value);
 
@@ -22,7 +28,7 @@ final class Boolean extends Value {
 }
 
 /// A piece of text.
-final class Text extends Value {
+final class Text extends LiteralValue {
   final String text;
   const Text(this.text);
 
@@ -36,7 +42,7 @@ final class Text extends Value {
 }
 
 /// A whole number from -[max] to [max].
-final class WholeNumber extends Value {
+final class WholeNumber extends LiteralValue {
   const WholeNumber._(this.value);
 
   /// 2^53 - 1, the largest whole number every platform holds exactly; a web

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:test/test.dart';
 import 'package:is_tool_expression_vocabulary/is_tool_expression_vocabulary.dart';
 
@@ -636,6 +638,63 @@ void main() {
       expect(RecordOf.withEntries(tooMany), isNull);
       expect(() => RecordKey.of(''), throwsArgumentError);
       expect(RecordKey.parse('a' * 65), isNull);
+    });
+  });
+
+  group('writing back', () {
+    final every = <Expression>[
+      Literal(Text('report.pdf')),
+      Literal(Text('')),
+      Literal(Boolean(false)),
+      Literal(WholeNumber.of(2)),
+      Literal(WholeNumber.of(-WholeNumber.max)),
+      Lower(text: Literal(Text('A'))),
+      EndsWith(text: Literal(Text('a.pdf')), suffix: Literal(Text('.pdf'))),
+      ParameterReference(parameter: ParameterName.of('number')),
+      ListOf(items: []),
+      RecordOf(entries: {}),
+      ListOf(
+        items: [
+          Literal(WholeNumber.of(1)),
+          RecordOf(
+            entries: {
+              RecordKey.of('a/b~c'): ListOf(
+                items: [
+                  Lower(
+                    text: ParameterReference(parameter: ParameterName.of('t')),
+                  ),
+                ],
+              ),
+              RecordKey.of('on'): Literal(Boolean(true)),
+            },
+          ),
+        ],
+      ),
+    ];
+
+    test('parseDecoded reads every kind back as an equal expression', () {
+      for (final e in every) {
+        expect(parseDecoded(e.toJson()), equals(e), reason: '${e.toJson()}');
+      }
+    });
+
+    test('parse reads the encoded text back as an equal expression', () {
+      for (final e in every) {
+        final text = jsonEncode(e.toJson());
+        expect(parse(text), equals(e), reason: text);
+      }
+    });
+
+    test('writes the spelling the README gives', () {
+      expect(
+        jsonEncode(
+          EndsWith(
+            text: Lower(text: Literal(Text('REPORT.PDF'))),
+            suffix: Literal(WholeNumber.of(3)),
+          ).toJson(),
+        ),
+        '{"endsWith":{"text":{"lower":{"text":"REPORT.PDF"}},"suffix":3}}',
+      );
     });
   });
 }

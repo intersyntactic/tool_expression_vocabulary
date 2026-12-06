@@ -24,3 +24,9 @@
 - `WholeNumber`, written as a bare JSON number: a whole number from
   -(2^53 - 1) to 2^53 - 1 (`WholeNumber.max`). `3.0` reads as `3`, as
   checked_json reads one; a fraction such as `2.5` is refused.
+- `toJson` on every `Expression`, the decoded JSON `parseDecoded` reads back
+  as an equal expression.
+- A `Literal` holds a `LiteralValue`: `Text`, `Boolean` or `WholeNumber`, the
+  values written bare in JSON. A list or record is written with `listOf` or
+  `recordOf`, so a `Literal` can no longer hold a `ListValue` or
+  `RecordValue`.
