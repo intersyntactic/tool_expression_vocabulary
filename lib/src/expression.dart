@@ -1,3 +1,5 @@
+import 'package:checked_json/checked_json.dart';
+
 import 'entries_equal.dart';
 import 'items_equal.dart';
 import 'parameter_name.dart';
@@ -7,12 +9,24 @@ import 'value.dart';
 /// A question whose answer is a [Value]: worked out by `evaluate`.
 sealed class Expression {
   const Expression();
+
+  /// This expression as decoded JSON, which `parseDecoded` reads back as an
+  /// equal expression: a `String`, `bool` or `int` for a [Literal], and a
+  /// [JsonObject] for every other kind.
+  Object toJson();
 }
 
 /// An expression whose answer is written inside it.
 final class Literal extends Expression {
   const Literal(this.value);
-  final Value value;
+  final LiteralValue value;
+
+  @override
+  Object toJson() => switch (value) {
+    Text(:final text) => text,
+    Boolean(value: final b) => b,
+    WholeNumber(value: final n) => n,
+  };
 
   @override
   bool operator ==(Object other) => other is Literal && other.value == value;
@@ -25,6 +39,11 @@ final class Literal extends Expression {
 final class Lower extends Expression {
   const Lower({required this.text});
   final Expression text;
+
+  @override
+  JsonObject toJson() => JsonObject.of({
+    'lower': {'text': text.toJson()},
+  });
 
   @override
   bool operator ==(Object other) => other is Lower && other.text == text;
@@ -40,6 +59,11 @@ final class EndsWith extends Expression {
   final Expression suffix;
 
   @override
+  JsonObject toJson() => JsonObject.of({
+    'endsWith': {'text': text.toJson(), 'suffix': suffix.toJson()},
+  });
+
+  @override
   bool operator ==(Object other) =>
       other is EndsWith && other.text == text && other.suffix == suffix;
 
@@ -53,6 +77,11 @@ final class ParameterReference extends Expression {
   ParameterReference({required this.parameter});
 
   final ParameterName parameter;
+
+  @override
+  JsonObject toJson() => JsonObject.of({
+    'parameterReference': {'parameter': parameter.name},
+  });
 
   @override
   bool operator ==(Object other) =>
@@ -80,6 +109,13 @@ final class ListOf extends Expression {
       (throw ArgumentError.value(items.length, 'items', 'is over $maxItems'));
 
   final List<Expression> items;
+
+  @override
+  JsonObject toJson() => JsonObject.of({
+    'listOf': {
+      'items': [for (final item in items) item.toJson()],
+    },
+  });
 
   @override
   bool operator ==(Object other) =>
@@ -113,6 +149,16 @@ final class RecordOf extends Expression {
       ));
 
   final Map<RecordKey, Expression> entries;
+
+  @override
+  JsonObject toJson() => JsonObject.of({
+    'recordOf': {
+      'entries': {
+        for (final MapEntry(:key, :value) in entries.entries)
+          key.key: value.toJson(),
+      },
+    },
+  });
 
   @override
   bool operator ==(Object other) =>

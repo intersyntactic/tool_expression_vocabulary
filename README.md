@@ -17,6 +17,11 @@ Here "JSON" is the text, never the decoded maps and lists. `parse` takes a
 `String` of JSON; `parseDecoded` takes a value something else already
 decoded, such as an expression inside a larger document.
 
+`toJson` writes an expression back, in the decoded form `parseDecoded`
+reads: `parseDecoded(e.toJson()) == e` for every expression. A program that
+writes expressions inside its own documents calls it, so this package is the
+only writer of the format as well as its only reader.
+
 ## How an expression is written
 
 A JSON string, boolean or whole number on its own is a literal: `"report.pdf"`,
