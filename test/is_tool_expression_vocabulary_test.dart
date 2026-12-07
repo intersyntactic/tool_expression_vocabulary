@@ -918,7 +918,8 @@ void main() {
       }
 
       expect(parseDecoded(lowersJson(31)).depth, 32);
-      expect(() => parseDecoded(lowersJson(32)), refusedAt('/lower'));
+      // Refused on the way down, at the operand that would be level 33.
+      expect(() => parseDecoded(lowersJson(32)), refusedAt('/lower/text' * 32));
     });
 
     test('a value nests up to 32 levels', () {
@@ -931,8 +932,28 @@ void main() {
       }
 
       expect(Value.fromJson(nested(32)).depth, 32);
-      expect(() => Value.fromJson(nested(33)), refusedAt(''));
+      expect(() => Value.fromJson(nested(33)), refusedAt('/0' * 32));
     });
+
+    test(
+      'input nested far past the limit is refused, not a stack overflow',
+      () {
+        // jsonDecode has no nesting limit, so a caller can hand over any depth.
+        const deep = 100000;
+        final list = jsonDecode('[' * deep + ']' * deep);
+        expect(() => Value.fromJson(list), refusedAt('/0' * 32));
+
+        Object? lowers = 'A';
+        for (var i = 0; i < deep; i++) {
+          lowers = {
+            'lower': {'text': lowers},
+          };
+        }
+        // checked_json refuses an object nested past 512 levels before this
+        // package reads it; either way it is a refusal, not a crash.
+        expect(() => parseDecoded(lowers), throwsFormatException);
+      },
+    );
 
     test('a tree holds up to 10,000 nodes', () {
       // 1 outer list + 100 inner lists, each 1 + width texts.
@@ -949,6 +970,64 @@ void main() {
           listOf([for (final row in grid(width)) listOf(row)]);
       expect(parseDecoded(gridExpression(98)).nodeCount, 1 + 100 * 99);
       expect(() => parseDecoded(gridExpression(99)), refusedAt('/listOf'));
+    });
+
+    test('every node with children refuses a tree past the limits', () {
+      // 1 + 100 * 100 = 10,001 nodes: each child is within the limits.
+      final wide = ListValue([for (var i = 0; i < 99; i++) Text('x')]);
+      final wideExpression = ListOf(
+        items: [for (var i = 0; i < 99; i++) Literal(Text('x'))],
+      );
+      final keys = [for (var i = 0; i < 100; i++) RecordKey.of('k$i')];
+      expect(RecordValue.withEntries({for (final k in keys) k: wide}), isNull);
+      expect(
+        RecordOf.withEntries({for (final k in keys) k: wideExpression}),
+        isNull,
+      );
+
+      // A chain at 32 levels has no room for an operation over it.
+      Expression chain = Literal(Text('A'));
+      for (var i = 0; i < 31; i++) {
+        chain = Lower(text: chain);
+      }
+      expect(
+        EndsWith.withOperands(text: chain, suffix: Literal(Text('a'))),
+        isNull,
+      );
+    });
+
+    test('a refusal in Dart names the limit that was passed', () {
+      final texts = [for (var i = 0; i < 101; i++) Text('x')];
+      expect(
+        () => ListValue(texts),
+        throwsA(
+          isA<ArgumentError>()
+              .having((e) => e.invalidValue, 'invalidValue', 101)
+              .having((e) => e.message, 'message', 'is over 100'),
+        ),
+      );
+      final deep = Value.fromJson(
+        List.filled(1, List.filled(1, <Object?>[])),
+      ); // 3 levels
+      Value nest(Value v, int n) => n == 0 ? v : nest(ListValue([v]), n - 1);
+      expect(
+        () => ListValue([nest(deep, 29)]),
+        throwsA(
+          isA<ArgumentError>().having(
+            (e) => e.message,
+            'message',
+            contains('32 levels'),
+          ),
+        ),
+      );
+    });
+
+    test('text over twice the cap in UTF-16 is refused without counting', () {
+      expect(Text.parse('a' * (Text.maxLength * 2 + 1)), isNull);
+      // Between 1 and 2 times the cap, code points decide.
+      // 16,384 code points in 32,767 UTF-16 code units.
+      expect(Text.parse('😀' * (Text.maxLength - 1) + 'a'), isNotNull);
+      expect(Text.parse('a' * (Text.maxLength * 2)), isNull);
     });
 
     test('filling cannot build a tree past the limits', () {

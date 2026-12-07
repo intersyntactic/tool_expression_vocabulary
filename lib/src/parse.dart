@@ -1,7 +1,7 @@
 import 'package:checked_json/checked_json.dart';
 
-import 'expression.dart';
 import 'bounded_tree.dart';
+import 'expression.dart';
 import 'json_pointer.dart';
 import 'parameter_name.dart';
 import 'read_value.dart';
@@ -20,32 +20,40 @@ Expression parse(String json) =>
 ///
 /// Give text to [parse] instead: once a map exists, a key that was
 /// written twice is already lost.
-Expression parseDecoded(Object? value) => _parse(value, '');
+Expression parseDecoded(Object? value) =>
+    _parse(value, '', BoundedTree.maxDepth);
 
-Expression _parse(Object? json, String at) => switch (json) {
-  String s => Literal(readText(s, at)),
-  bool b => Literal(Boolean(b)),
-  num n => Literal(readWholeNumber(n, at)),
-  _ => switch (JsonObject.parse(json)) {
-    final o? => _parseKeyedExpression(o, at),
-    null => throw FormatException('TEL found invalid JSON at: $at'),
-  },
-};
+/// The expression [json] spells at [at], with [levelsLeft] levels of
+/// [BoundedTree.maxDepth] still free for it and everything under it.
+Expression _parse(Object? json, String at, int levelsLeft) {
+  refuseIfTooDeep(levelsLeft, at);
+  return switch (json) {
+    String s => Literal(readText(s, at)),
+    bool b => Literal(Boolean(b)),
+    num n => Literal(readWholeNumber(n, at)),
+    _ => switch (JsonObject.parse(json)) {
+      final o? => _parseKeyedExpression(o, at, levelsLeft - 1),
+      null => throw FormatException('TEL found invalid JSON at: $at'),
+    },
+  };
+}
 
-Expression _parseKeyedExpression(JsonObject o, [String at = '']) =>
+/// The keyed expression [o] at [at], whose operands have [levelsLeft]
+/// levels free.
+Expression _parseKeyedExpression(JsonObject o, String at, int levelsLeft) =>
     switch (o.keys.toList()) {
-      ['lower'] => _parseLower(o, '$at/lower'),
-      ['endsWith'] => _parseEndsWith(o, '$at/endsWith'),
+      ['lower'] => _parseLower(o, '$at/lower', levelsLeft),
+      ['endsWith'] => _parseEndsWith(o, '$at/endsWith', levelsLeft),
       ['parameterReference'] => _parseParameterReference(
         o,
         '$at/parameterReference',
       ),
-      ['listOf'] => _parseListOf(o, '$at/listOf'),
-      ['recordOf'] => _parseRecordOf(o, '$at/recordOf'),
+      ['listOf'] => _parseListOf(o, '$at/listOf', levelsLeft),
+      ['recordOf'] => _parseRecordOf(o, '$at/recordOf', levelsLeft),
       _ => throw FormatException('No valid operation found, at: $at'),
     };
 
-Lower _parseLower(JsonObject o, [String at = '']) {
+Lower _parseLower(JsonObject o, String at, int levelsLeft) {
   final operandObject = JsonObject.parse(o['lower']);
 
   if (operandObject is! JsonObject || operandObject.length != 1) {
@@ -54,11 +62,13 @@ Lower _parseLower(JsonObject o, [String at = '']) {
     );
   }
 
-  return Lower.withText(_parse(operandObject['text'], '$at/text')) ??
+  return Lower.withText(
+        _parse(operandObject['text'], '$at/text', levelsLeft),
+      ) ??
       (throw FormatException('makes $overTreeLimits, at: $at'));
 }
 
-EndsWith _parseEndsWith(JsonObject o, [String at = '']) {
+EndsWith _parseEndsWith(JsonObject o, String at, int levelsLeft) {
   final operandsObject = JsonObject.parse(o['endsWith']);
 
   if (operandsObject is! JsonObject || operandsObject.length != 2) {
@@ -68,13 +78,13 @@ EndsWith _parseEndsWith(JsonObject o, [String at = '']) {
   }
 
   return EndsWith.withOperands(
-        text: _parse(operandsObject['text'], '$at/text'),
-        suffix: _parse(operandsObject['suffix'], '$at/suffix'),
+        text: _parse(operandsObject['text'], '$at/text', levelsLeft),
+        suffix: _parse(operandsObject['suffix'], '$at/suffix', levelsLeft),
       ) ??
       (throw FormatException('makes $overTreeLimits, at: $at'));
 }
 
-ParameterReference _parseParameterReference(JsonObject o, [String at = '']) {
+ParameterReference _parseParameterReference(JsonObject o, String at) {
   final operandObject = JsonObject.parse(o['parameterReference']);
 
   if (operandObject is! JsonObject || operandObject.length != 1) {
@@ -101,7 +111,7 @@ ParameterReference _parseParameterReference(JsonObject o, [String at = '']) {
   return ParameterReference(parameter: parameterName);
 }
 
-ListOf _parseListOf(JsonObject o, [String at = '']) {
+ListOf _parseListOf(JsonObject o, String at, int levelsLeft) {
   final operandObject = JsonObject.parse(o['listOf']);
 
   if (operandObject is! JsonObject || operandObject.length != 1) {
@@ -123,12 +133,13 @@ ListOf _parseListOf(JsonObject o, [String at = '']) {
   }
 
   return ListOf.withItems([
-        for (var i = 0; i < items.length; i++) _parse(items[i], '$at/items/$i'),
+        for (var i = 0; i < items.length; i++)
+          _parse(items[i], '$at/items/$i', levelsLeft),
       ]) ??
       (throw FormatException('makes $overTreeLimits, at: $at'));
 }
 
-RecordOf _parseRecordOf(JsonObject o, [String at = '']) {
+RecordOf _parseRecordOf(JsonObject o, String at, int levelsLeft) {
   final operandObject = JsonObject.parse(o['recordOf']);
 
   if (operandObject is! JsonObject || operandObject.length != 1) {
@@ -154,6 +165,7 @@ RecordOf _parseRecordOf(JsonObject o, [String at = '']) {
           readRecordKey(key, '$at/entries/${pointerToken(key)}'): _parse(
             value,
             '$at/entries/${pointerToken(key)}',
+            levelsLeft,
           ),
       }) ??
       (throw FormatException('makes $overTreeLimits, at: $at'));

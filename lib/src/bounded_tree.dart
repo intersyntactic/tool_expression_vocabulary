@@ -19,6 +19,25 @@ const overTreeLimits =
     'more than ${BoundedTree.maxNodes} nodes or '
     '${BoundedTree.maxDepth} levels';
 
+/// The error for a node over [count] children named [name] that could not
+/// be built: over [cap] when [count] is, and otherwise past [BoundedTree]'s
+/// limits.
+ArgumentError overLimit(int count, int cap, String name) => count > cap
+    ? ArgumentError.value(count, name, 'is over $cap')
+    : ArgumentError('makes $overTreeLimits', name);
+
+/// Refuses a node at the JSON Pointer [at] that would sit past
+/// [BoundedTree.maxDepth]. A reader counts [levelsLeft] down from
+/// [BoundedTree.maxDepth] as it descends, so it refuses on the way down and
+/// its own recursion never goes deeper than the limit.
+void refuseIfTooDeep(int levelsLeft, String at) {
+  if (levelsLeft < 1) {
+    throw FormatException(
+      'nests deeper than ${BoundedTree.maxDepth} levels, at: $at',
+    );
+  }
+}
+
 /// The node count and depth of a node over [children], or null when either
 /// is past its limit.
 ({int nodeCount, int depth})? measureParent(Iterable<BoundedTree> children) {

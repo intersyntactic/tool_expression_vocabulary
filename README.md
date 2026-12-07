@@ -122,7 +122,8 @@ Every value and expression is a tree, and none can be built past two limits
 (`BoundedTree.maxNodes` and `BoundedTree.maxDepth`):
 
 - **10,000 nodes**, counting the root. Each value or expression is one node:
-  `ListValue([Text('a'), ListValue([])])` is 3.
+  `ListValue([Text('a'), ListValue([])])` is 3. A `Literal` is one node; the
+  value written in it is not counted again.
 - **32 levels**, a node with no children being 1. Each expression is one
   level, though its JSON nests two: `{"lower": {"text": "A"}}` is 2 levels,
   the `lower` and its `"A"`.
@@ -132,7 +133,8 @@ A `ListValue` holds at most 100 items and a `RecordValue` 100 entries, as
 so a filled template, built from values that each keep to the limits, still
 can't pass them: the list that would is refused when it is built.
 `parse` and `Value.fromJson` refuse a tree past a limit at the node that
-passes it.
+passes it. Depth is refused on the way down, so reading input nested far
+deeper than 32 levels is a refusal, never a stack overflow.
 
 ## Refusals
 

@@ -64,12 +64,13 @@ final class Text extends LiteralValue {
   static const maxLength = 16384;
 
   /// The text [text], or null when it is over [maxLength] code points.
-  static Text? parse(String text) =>
-      // A string never holds more code points than UTF-16 code units, so
-      // the cheap length settles most texts without counting.
-      text.length <= maxLength || text.runes.length <= maxLength
-      ? Text._(text)
-      : null;
+  static Text? parse(String text) => switch (text.length) {
+    // A code point is 1 or 2 UTF-16 code units, so the cheap length settles
+    // every text outside 1 to 2 times [maxLength] without counting.
+    <= maxLength => Text._(text),
+    > maxLength * 2 => null,
+    _ => text.runes.length <= maxLength ? Text._(text) : null,
+  };
 
   /// The text [text]. An [ArgumentError] when it is over [maxLength] code
   /// points.
@@ -149,12 +150,7 @@ final class ListValue extends Value {
   /// there are more than [maxItems] or the list would pass [BoundedTree]'s
   /// limits.
   factory ListValue(List<Value> items) =>
-      withItems(items) ??
-      (throw ArgumentError.value(
-        items.length,
-        'items',
-        'is over $maxItems, or makes $overTreeLimits',
-      ));
+      withItems(items) ?? (throw overLimit(items.length, maxItems, 'items'));
 
   final List<Value> items;
 
@@ -202,11 +198,7 @@ final class RecordValue extends Value {
   /// [BoundedTree]'s limits.
   factory RecordValue(Map<RecordKey, Value> entries) =>
       withEntries(entries) ??
-      (throw ArgumentError.value(
-        entries.length,
-        'entries',
-        'is over $maxEntries, or makes $overTreeLimits',
-      ));
+      (throw overLimit(entries.length, maxEntries, 'entries'));
 
   final Map<RecordKey, Value> entries;
 

@@ -52,8 +52,7 @@ final class Lower extends Expression {
   /// The lower case of [text]. An [ArgumentError] when it would pass
   /// [BoundedTree]'s limits.
   factory Lower({required Expression text}) =>
-      withText(text) ??
-      (throw ArgumentError.value(text.depth, 'text', 'makes $overTreeLimits'));
+      withText(text) ?? (throw ArgumentError('makes $overTreeLimits', 'text'));
 
   final Expression text;
 
@@ -98,11 +97,7 @@ final class EndsWith extends Expression {
   /// pass [BoundedTree]'s limits.
   factory EndsWith({required Expression text, required Expression suffix}) =>
       withOperands(text: text, suffix: suffix) ??
-      (throw ArgumentError.value(
-        text.nodeCount + suffix.nodeCount,
-        'text and suffix',
-        'make $overTreeLimits',
-      ));
+      (throw ArgumentError('make $overTreeLimits', 'text and suffix'));
 
   final Expression text;
   final Expression suffix;
@@ -174,12 +169,7 @@ final class ListOf extends Expression {
   /// A list of [items]. An [ArgumentError] when there are more than
   /// [maxItems] or the list would pass [BoundedTree]'s limits.
   factory ListOf({required List<Expression> items}) =>
-      withItems(items) ??
-      (throw ArgumentError.value(
-        items.length,
-        'items',
-        'is over $maxItems, or makes $overTreeLimits',
-      ));
+      withItems(items) ?? (throw overLimit(items.length, maxItems, 'items'));
 
   final List<Expression> items;
 
@@ -228,11 +218,7 @@ final class RecordOf extends Expression {
   /// [maxEntries] or the record would pass [BoundedTree]'s limits.
   factory RecordOf({required Map<RecordKey, Expression> entries}) =>
       withEntries(entries) ??
-      (throw ArgumentError.value(
-        entries.length,
-        'entries',
-        'is over $maxEntries, or makes $overTreeLimits',
-      ));
+      (throw overLimit(entries.length, maxEntries, 'entries'));
 
   final Map<RecordKey, Expression> entries;
 
