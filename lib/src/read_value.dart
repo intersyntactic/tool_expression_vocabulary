@@ -32,22 +32,23 @@ Value _readValue(Object? json, String at, int levelsLeft) {
 }
 
 ListValue _readList(List<Object?> items, String at, int levelsLeft) {
-  final read = [
-    for (var i = 0; i < items.length; i++)
-      _readValue(items[i], '$at/$i', levelsLeft),
-  ];
+  final read = <Value>[];
+  for (var i = 0; i < items.length; i++) {
+    read.add(_readValue(items[i], '$at/$i', levelsLeft));
+    refuseIfOverTreeLimits(at, read);
+  }
   return ListValue.withItems(read) ?? (throw overTreeLimitsAt(at, read));
 }
 
 RecordValue _readRecord(JsonObject o, String at, int levelsLeft) {
-  final read = {
-    for (final MapEntry(:key, :value) in o.entries)
-      readRecordKey(key, '$at/${pointerToken(key)}'): _readValue(
-        value,
-        '$at/${pointerToken(key)}',
-        levelsLeft,
-      ),
-  };
+  final read = <RecordKey, Value>{};
+  var keyCodePoints = 0;
+  for (final MapEntry(:key, :value) in o.entries) {
+    final where = '$at/${pointerToken(key)}';
+    read[readRecordKey(key, where)] = _readValue(value, where, levelsLeft);
+    keyCodePoints += key.runes.length;
+    refuseIfOverTreeLimits(at, read.values, ownCodePoints: keyCodePoints);
+  }
   return RecordValue.withEntries(read) ??
       (throw overTreeLimitsAt(
         at,

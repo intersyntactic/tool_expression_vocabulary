@@ -5,6 +5,7 @@ import 'expression.dart';
 import 'json_pointer.dart';
 import 'parameter_name.dart';
 import 'read_value.dart';
+import 'record_key.dart';
 import 'value.dart';
 
 /// The expression the JSON text [json] spells.
@@ -21,7 +22,9 @@ Expression parse(String json) =>
 /// already, such as an expression inside a larger document checked_json read.
 ///
 /// Give text to [parse] instead: once a map exists, a key that was
-/// written twice is already lost. Refuses everything [parse] does.
+/// written twice is already lost, and a fraction whose double is whole
+/// already reads as that whole number. The limits refuse as they do in
+/// [parse].
 Expression parseDecoded(Object? value) =>
     _parse(value, '', BoundedTree.maxDepth);
 
@@ -131,10 +134,11 @@ ListOf _parseListOf(JsonObject o, String at, int levelsLeft) {
     );
   }
 
-  final parsed = [
-    for (var i = 0; i < items.length; i++)
-      _parse(items[i], '$at/items/$i', levelsLeft),
-  ];
+  final parsed = <Expression>[];
+  for (var i = 0; i < items.length; i++) {
+    parsed.add(_parse(items[i], '$at/items/$i', levelsLeft));
+    refuseIfOverTreeLimits(at, parsed);
+  }
   return ListOf.withItems(parsed) ?? (throw overTreeLimitsAt(at, parsed));
 }
 
@@ -159,14 +163,14 @@ RecordOf _parseRecordOf(JsonObject o, String at, int levelsLeft) {
     );
   }
 
-  final parsed = {
-    for (final MapEntry(:key, :value) in entriesObject.entries)
-      readRecordKey(key, '$at/entries/${pointerToken(key)}'): _parse(
-        value,
-        '$at/entries/${pointerToken(key)}',
-        levelsLeft,
-      ),
-  };
+  final parsed = <RecordKey, Expression>{};
+  var keyCodePoints = 0;
+  for (final MapEntry(:key, :value) in entriesObject.entries) {
+    final where = '$at/entries/${pointerToken(key)}';
+    parsed[readRecordKey(key, where)] = _parse(value, where, levelsLeft);
+    keyCodePoints += key.runes.length;
+    refuseIfOverTreeLimits(at, parsed.values, ownCodePoints: keyCodePoints);
+  }
   return RecordOf.withEntries(parsed) ??
       (throw overTreeLimitsAt(
         at,

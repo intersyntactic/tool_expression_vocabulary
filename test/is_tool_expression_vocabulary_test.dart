@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:convert';
 
 import 'package:checked_json/checked_json.dart';
@@ -1051,7 +1052,38 @@ void main() {
       expect(Literal(Text('😀b')).codePointCount, 2);
     });
 
-    test('text over twice the cap in UTF-16 is refused without counting', () {
+    test('a reader stops within one child of a tree limit', () {
+      // One group is 1 + 98 * 101 = 9,899 nodes, within the limit, and the
+      // same group object is shared 100 times: a small input that would be
+      // ~1,000,000 nodes if every child were read before the parent refused.
+      final group = [
+        for (var i = 0; i < 98; i++) List<Object?>.filled(100, true),
+      ];
+      final shared = _ReadCountingList(List<Object?>.filled(100, group));
+      expect(() => Value.fromJson(shared), refusedAt(''));
+      expect(shared.reads, 2);
+
+      final groupExpression = {
+        'listOf': {
+          'items': [
+            for (var i = 0; i < 98; i++)
+              {
+                'listOf': {'items': List<Object?>.filled(100, true)},
+              },
+          ],
+        },
+      };
+      // checked_json copies an object's lists before this package reads
+      // them, so reads can't be counted here; the refusal is the same one.
+      expect(
+        () => parseDecoded({
+          'listOf': {'items': List<Object?>.filled(100, groupExpression)},
+        }),
+        refusedAt('/listOf'),
+      );
+    });
+
+    test('text over twice the cap in UTF-16 is refused', () {
       expect(Text.parse('a' * (Text.maxLength * 2 + 1)), isNull);
       // Between 1 and 2 times the cap, code points decide.
       // 16,384 code points in 32,767 UTF-16 code units.
@@ -1068,4 +1100,28 @@ void main() {
       expect(ListValue.withItems([for (var i = 0; i < 50; i++) wide]), isNull);
     });
   });
+}
+
+/// A list that counts how many of its items have been read.
+final class _ReadCountingList extends ListBase<Object?> {
+  _ReadCountingList(this._items);
+
+  final List<Object?> _items;
+  var reads = 0;
+
+  @override
+  int get length => _items.length;
+
+  @override
+  set length(int newLength) => throw UnsupportedError('read-only');
+
+  @override
+  Object? operator [](int index) {
+    reads++;
+    return _items[index];
+  }
+
+  @override
+  void operator []=(int index, Object? value) =>
+      throw UnsupportedError('read-only');
 }

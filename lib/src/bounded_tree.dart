@@ -68,6 +68,20 @@ String overTreeLimits(Iterable<BoundedTree> children, {int ownCodePoints = 0}) {
   return 'holds more than ${BoundedTree.maxCodePoints} code points of text';
 }
 
+/// Refuses, at the JSON Pointer [at], a node whose [children] read so far
+/// already pass one of [BoundedTree]'s limits. A reader calls it after each
+/// child, so it stops within one child of the limit instead of reading every
+/// child first.
+void refuseIfOverTreeLimits(
+  String at,
+  Iterable<BoundedTree> children, {
+  int ownCodePoints = 0,
+}) {
+  if (measureParent(children, ownCodePoints: ownCodePoints) == null) {
+    throw overTreeLimitsAt(at, children, ownCodePoints: ownCodePoints);
+  }
+}
+
 /// The refusal, at the JSON Pointer [at], of a node over [children] that
 /// passes one of [BoundedTree]'s limits.
 FormatException overTreeLimitsAt(
