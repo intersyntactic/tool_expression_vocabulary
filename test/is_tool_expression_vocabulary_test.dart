@@ -185,6 +185,25 @@ void main() {
       }
     });
 
+    test('a fraction whose double is whole is refused, not rounded', () {
+      // Each decodes to a whole double: 2, 2^53 - 1 and 0.
+      for (final text in [
+        '2.0000000000000001',
+        '9007199254740990.6',
+        '1e-400',
+        '{"listOf": {"items": [2.0000000000000001]}}',
+      ]) {
+        expect(() => parse(text), throwsFormatException, reason: text);
+      }
+      // Written whole, it is still read.
+      expect(parse('1.5e1'), equals(Literal(WholeNumber.of(15))));
+      expect(parse('0e-5'), equals(Literal(WholeNumber.of(0))));
+    });
+
+    test('a number too large for a double is refused', () {
+      expect(() => parse('1e400'), throwsFormatException);
+    });
+
     test('a fraction is refused and the refusal says where', () {
       expect(() => parse('2.5'), throwsFormatException);
       expect(
