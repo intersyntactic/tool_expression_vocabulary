@@ -104,7 +104,8 @@ uses.
   per code point: each one maps through TEL's own one-to-one table, Unicode
   18.0.0's simple lowercase, without normalizing, so a decomposed `é` lowers
   to a decomposed `é`. The special cases that change a character's length
-  or depend on its neighbours (`İ` → `i̇`, a final `Σ` → `ς`) are not used.
+  or depend on its neighbours (`İ` → `i̇`, a final `Σ` → `ς`) are not used:
+  `İ` lowers to `i`, and every `Σ` to `σ`.
 
 The Unicode version is part of what an expression means. Where characters
 split into clusters, and what a character lowers to, can change between
