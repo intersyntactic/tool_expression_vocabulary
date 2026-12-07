@@ -1,8 +1,9 @@
 import 'package:checked_json/checked_json.dart';
 
 import 'expression.dart';
+import 'json_pointer.dart';
 import 'parameter_name.dart';
-import 'record_key.dart';
+import 'read_value.dart';
 import 'value.dart';
 
 /// The expression the JSON text [json] spells.
@@ -23,23 +24,12 @@ Expression parseDecoded(Object? value) => _parse(value, '');
 Expression _parse(Object? json, String at) => switch (json) {
   String s => Literal(Text(s)),
   bool b => Literal(Boolean(b)),
-  num n => Literal(_parseWholeNumber(n, at)),
+  num n => Literal(readWholeNumber(n, at)),
   _ => switch (JsonObject.parse(json)) {
     final o? => _parseKeyedExpression(o, at),
     null => throw FormatException('TEL found invalid JSON at: $at'),
   },
 };
-
-/// [n] as a [WholeNumber]: `3`, or `3.0` as checked_json's [wholeNumber]
-/// reads one, but never `3.5`, and never past ±[WholeNumber.max].
-WholeNumber _parseWholeNumber(num n, String at) =>
-    switch (wholeNumber(n)) {
-      final i? => WholeNumber.parse(i),
-      null => null,
-    } ??
-    (throw FormatException(
-      'a number must be whole and at most ±${WholeNumber.max}, at: $at',
-    ));
 
 Expression _parseKeyedExpression(JsonObject o, [String at = '']) =>
     switch (o.keys.toList()) {
@@ -159,21 +149,10 @@ RecordOf _parseRecordOf(JsonObject o, [String at = '']) {
   return RecordOf(
     entries: {
       for (final MapEntry(:key, :value) in entriesObject.entries)
-        _parseRecordKey(key, '$at/entries/${_pointerToken(key)}'): _parse(
+        readRecordKey(key, '$at/entries/${pointerToken(key)}'): _parse(
           value,
-          '$at/entries/${_pointerToken(key)}',
+          '$at/entries/${pointerToken(key)}',
         ),
     },
   );
 }
-
-RecordKey _parseRecordKey(String key, String at) =>
-    RecordKey.parse(key) ??
-    (throw FormatException(
-      'key is not 1 to ${RecordKey.maxLength} code points, at: $at',
-    ));
-
-/// [key] as one JSON Pointer reference token: `~` becomes `~0`, then `/`
-/// becomes `~1`.
-String _pointerToken(String key) =>
-    key.replaceAll('~', '~0').replaceAll('/', '~1');
