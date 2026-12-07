@@ -24,11 +24,16 @@
     `ListOf` and `RecordOf` do (`ListValue.maxItems`,
     `RecordValue.maxEntries`), with `withItems` and `withEntries` giving
     null past them.
-  - Every tree is at most 10,000 nodes and 32 levels (`BoundedTree.maxNodes`,
-    `BoundedTree.maxDepth`). `Value` and `Expression` implement
-    `BoundedTree`, so each has a `nodeCount` and `depth`. `Lower.withText`
-    and `EndsWith.withOperands` give null past a limit; `Lower(…)` and
-    `EndsWith(…)` throw and are no longer `const`.
+  - Every tree is at most 10,000 nodes, 32 levels and 1,048,576 code points
+    of text, counting record keys and parameter names
+    (`BoundedTree.maxNodes`, `BoundedTree.maxDepth`,
+    `BoundedTree.maxCodePoints`). `Value` and `Expression` implement
+    `BoundedTree`, so each has a `nodeCount`, `depth` and `codePointCount`.
+    `Lower.withText` and `EndsWith.withOperands` give null past a limit;
+    `Lower(…)` and `EndsWith(…)` throw and are no longer `const`. A refusal
+    names the limit that was passed.
+  - Depth is refused on the way down, so input nested far past 32 levels
+    is a `FormatException`, never a stack overflow.
 
 ## 0.1.0
 

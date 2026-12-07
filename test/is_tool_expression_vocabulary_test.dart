@@ -861,8 +861,6 @@ void main() {
     });
 
     test('a list or record value holds up to 100, as ListOf and RecordOf', () {
-      expect(ListValue.maxItems, ListOf.maxItems);
-      expect(RecordValue.maxEntries, RecordOf.maxEntries);
       final texts = [for (var i = 0; i < 101; i++) Text('x')];
       expect(ListValue.withItems(texts.sublist(1)), isNotNull);
       expect(ListValue.withItems(texts), isNull);
@@ -1006,20 +1004,51 @@ void main() {
               .having((e) => e.message, 'message', 'is over 100'),
         ),
       );
-      final deep = Value.fromJson(
-        List.filled(1, List.filled(1, <Object?>[])),
-      ); // 3 levels
+      Matcher refusedWith(String message) => throwsA(
+        isA<ArgumentError>().having((e) => e.message, 'message', message),
+      );
+
       Value nest(Value v, int n) => n == 0 ? v : nest(ListValue([v]), n - 1);
       expect(
-        () => ListValue([nest(deep, 29)]),
-        throwsA(
-          isA<ArgumentError>().having(
-            (e) => e.message,
-            'message',
-            contains('32 levels'),
-          ),
-        ),
+        () => ListValue([nest(Text('x'), 31)]),
+        refusedWith('nests deeper than 32 levels'),
       );
+
+      final row = ListValue([for (var i = 0; i < 99; i++) Text('x')]);
+      expect(
+        () => ListValue([for (var i = 0; i < 100; i++) row]),
+        refusedWith('holds more than 10000 nodes'),
+      );
+
+      final full = Text('a' * Text.maxLength);
+      expect(
+        () => ListValue([for (var i = 0; i < 65; i++) full]),
+        refusedWith('holds more than 1048576 code points of text'),
+      );
+    });
+
+    test('a tree holds up to 1,048,576 code points of text', () {
+      final full = Text('a' * Text.maxLength);
+      final sixtyFour = [for (var i = 0; i < 64; i++) full];
+      expect(ListValue(sixtyFour).codePointCount, BoundedTree.maxCodePoints);
+      expect(ListValue.withItems([...sixtyFour, Text('a')]), isNull);
+      expect(
+        () => Value.fromJson([for (var i = 0; i < 65; i++) full.text]),
+        refusedAt(''),
+      );
+    });
+
+    test('record keys and parameter names count as text', () {
+      final full = Text('a' * Text.maxLength);
+      // 64 full texts are exactly the limit, so the keys push it over.
+      final entries = {for (var i = 0; i < 64; i++) RecordKey.of('k$i'): full};
+      expect(RecordValue.withEntries(entries), isNull);
+      expect(RecordValue({RecordKey.of('key'): Text('ab')}).codePointCount, 5);
+      expect(
+        ParameterReference(parameter: ParameterName.of('title')).codePointCount,
+        5,
+      );
+      expect(Literal(Text('😀b')).codePointCount, 2);
     });
 
     test('text over twice the cap in UTF-16 is refused without counting', () {

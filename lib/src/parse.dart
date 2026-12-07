@@ -10,8 +10,10 @@ import 'value.dart';
 /// The expression the JSON text [json] spells.
 ///
 /// A [FormatException] when [json] isn't JSON, names a key twice in one
-/// object, or isn't an expression; a refusal of the expression says where
-/// in the tree it is, as a JSON Pointer.
+/// object, isn't an expression, or passes a limit: text over
+/// [Text.maxLength] code points, a list or record over its cap, or a tree
+/// past [BoundedTree]'s limits. A refusal of the expression says where in
+/// the tree it is, as a JSON Pointer.
 Expression parse(String json) =>
     parseDecoded(decodeJsonRefusingDuplicateKeysAndUnsafeIntegers(json));
 
@@ -19,7 +21,7 @@ Expression parse(String json) =>
 /// already, such as an expression inside a larger document checked_json read.
 ///
 /// Give text to [parse] instead: once a map exists, a key that was
-/// written twice is already lost.
+/// written twice is already lost. Refuses everything [parse] does.
 Expression parseDecoded(Object? value) =>
     _parse(value, '', BoundedTree.maxDepth);
 
@@ -62,10 +64,8 @@ Lower _parseLower(JsonObject o, String at, int levelsLeft) {
     );
   }
 
-  return Lower.withText(
-        _parse(operandObject['text'], '$at/text', levelsLeft),
-      ) ??
-      (throw FormatException('makes $overTreeLimits, at: $at'));
+  final text = _parse(operandObject['text'], '$at/text', levelsLeft);
+  return Lower.withText(text) ?? (throw overTreeLimitsAt(at, [text]));
 }
 
 EndsWith _parseEndsWith(JsonObject o, String at, int levelsLeft) {
@@ -77,11 +77,10 @@ EndsWith _parseEndsWith(JsonObject o, String at, int levelsLeft) {
     );
   }
 
-  return EndsWith.withOperands(
-        text: _parse(operandsObject['text'], '$at/text', levelsLeft),
-        suffix: _parse(operandsObject['suffix'], '$at/suffix', levelsLeft),
-      ) ??
-      (throw FormatException('makes $overTreeLimits, at: $at'));
+  final text = _parse(operandsObject['text'], '$at/text', levelsLeft);
+  final suffix = _parse(operandsObject['suffix'], '$at/suffix', levelsLeft);
+  return EndsWith.withOperands(text: text, suffix: suffix) ??
+      (throw overTreeLimitsAt(at, [text, suffix]));
 }
 
 ParameterReference _parseParameterReference(JsonObject o, String at) {
@@ -132,11 +131,11 @@ ListOf _parseListOf(JsonObject o, String at, int levelsLeft) {
     );
   }
 
-  return ListOf.withItems([
-        for (var i = 0; i < items.length; i++)
-          _parse(items[i], '$at/items/$i', levelsLeft),
-      ]) ??
-      (throw FormatException('makes $overTreeLimits, at: $at'));
+  final parsed = [
+    for (var i = 0; i < items.length; i++)
+      _parse(items[i], '$at/items/$i', levelsLeft),
+  ];
+  return ListOf.withItems(parsed) ?? (throw overTreeLimitsAt(at, parsed));
 }
 
 RecordOf _parseRecordOf(JsonObject o, String at, int levelsLeft) {
@@ -160,13 +159,18 @@ RecordOf _parseRecordOf(JsonObject o, String at, int levelsLeft) {
     );
   }
 
-  return RecordOf.withEntries({
-        for (final MapEntry(:key, :value) in entriesObject.entries)
-          readRecordKey(key, '$at/entries/${pointerToken(key)}'): _parse(
-            value,
-            '$at/entries/${pointerToken(key)}',
-            levelsLeft,
-          ),
-      }) ??
-      (throw FormatException('makes $overTreeLimits, at: $at'));
+  final parsed = {
+    for (final MapEntry(:key, :value) in entriesObject.entries)
+      readRecordKey(key, '$at/entries/${pointerToken(key)}'): _parse(
+        value,
+        '$at/entries/${pointerToken(key)}',
+        levelsLeft,
+      ),
+  };
+  return RecordOf.withEntries(parsed) ??
+      (throw overTreeLimitsAt(
+        at,
+        parsed.values,
+        ownCodePoints: codePointsOfKeys(entriesObject.keys),
+      ));
 }

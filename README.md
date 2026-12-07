@@ -118,8 +118,9 @@ taking whatever version a library ships.
 
 ## How big a tree can grow
 
-Every value and expression is a tree, and none can be built past two limits
-(`BoundedTree.maxNodes` and `BoundedTree.maxDepth`):
+Every value and expression is a tree, and none can be built past three
+limits (`BoundedTree.maxNodes`, `BoundedTree.maxDepth` and
+`BoundedTree.maxCodePoints`):
 
 - **10,000 nodes**, counting the root. Each value or expression is one node:
   `ListValue([Text('a'), ListValue([])])` is 3. A `Literal` is one node; the
@@ -127,6 +128,14 @@ Every value and expression is a tree, and none can be built past two limits
 - **32 levels**, a node with no children being 1. Each expression is one
   level, though its JSON nests two: `{"lower": {"text": "A"}}` is 2 levels,
   the `lower` and its `"A"`.
+- **1,048,576 code points of text** (1 Mi, at most 4 MiB of UTF-8), counting
+  every text, record key and parameter name in the tree. Without it, 10,000
+  nodes of 16,384 code points each could make one tree of hundreds of
+  megabytes.
+
+A refusal names the limit that was passed: "nests deeper than 32 levels",
+"holds more than 10000 nodes", or "holds more than 1048576 code points of
+text".
 
 A `ListValue` holds at most 100 items and a `RecordValue` 100 entries, as
 `ListOf` and `RecordOf` do. Each node counts its own size when it is built,

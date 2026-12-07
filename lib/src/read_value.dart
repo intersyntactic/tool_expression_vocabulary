@@ -20,29 +20,40 @@ Value _readValue(Object? json, String at, int levelsLeft) {
       throw FormatException(
         'array holds more than ${ListValue.maxItems}, at: $at',
       ),
-    List<Object?> items =>
-      ListValue.withItems([
-            for (var i = 0; i < items.length; i++)
-              _readValue(items[i], '$at/$i', levelsLeft - 1),
-          ]) ??
-          (throw FormatException('makes $overTreeLimits, at: $at')),
+    List<Object?> items => _readList(items, at, levelsLeft - 1),
     _ => switch (JsonObject.parse(json)) {
       final o? when o.length > RecordValue.maxEntries => throw FormatException(
         'object holds more than ${RecordValue.maxEntries}, at: $at',
       ),
-      final o? =>
-        RecordValue.withEntries({
-              for (final MapEntry(:key, :value) in o.entries)
-                readRecordKey(key, '$at/${pointerToken(key)}'): _readValue(
-                  value,
-                  '$at/${pointerToken(key)}',
-                  levelsLeft - 1,
-                ),
-            }) ??
-            (throw FormatException('makes $overTreeLimits, at: $at')),
+      final o? => _readRecord(o, at, levelsLeft - 1),
       null => throw FormatException('not a value, at: $at'),
     },
   };
+}
+
+ListValue _readList(List<Object?> items, String at, int levelsLeft) {
+  final read = [
+    for (var i = 0; i < items.length; i++)
+      _readValue(items[i], '$at/$i', levelsLeft),
+  ];
+  return ListValue.withItems(read) ?? (throw overTreeLimitsAt(at, read));
+}
+
+RecordValue _readRecord(JsonObject o, String at, int levelsLeft) {
+  final read = {
+    for (final MapEntry(:key, :value) in o.entries)
+      readRecordKey(key, '$at/${pointerToken(key)}'): _readValue(
+        value,
+        '$at/${pointerToken(key)}',
+        levelsLeft,
+      ),
+  };
+  return RecordValue.withEntries(read) ??
+      (throw overTreeLimitsAt(
+        at,
+        read.values,
+        ownCodePoints: codePointsOfKeys(o.keys),
+      ));
 }
 
 /// [text] as a [Text], refused when it is over [Text.maxLength] code points.

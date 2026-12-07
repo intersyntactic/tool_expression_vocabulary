@@ -36,6 +36,9 @@ sealed class LiteralValue extends Value {
 
   @override
   int get depth => 1;
+
+  @override
+  int get codePointCount => 0;
 }
 
 /// True or false.
@@ -57,32 +60,31 @@ final class Boolean extends LiteralValue {
 
 /// A piece of text, at most [maxLength] code points.
 final class Text extends LiteralValue {
-  const Text._(this.text);
+  const Text._(this.text, this.codePointCount);
 
   /// The most code points a text holds. At most 4 bytes each in UTF-8, so
   /// a text is at most 64 KiB.
   static const maxLength = 16384;
 
   /// The text [text], or null when it is over [maxLength] code points.
-  static Text? parse(String text) => switch (text.length) {
-    // A code point is 1 or 2 UTF-16 code units, so the cheap length settles
-    // every text outside 1 to 2 times [maxLength] without counting.
-    <= maxLength => Text._(text),
-    > maxLength * 2 => null,
-    _ => text.runes.length <= maxLength ? Text._(text) : null,
-  };
+  static Text? parse(String text) {
+    // A code point is 1 or 2 UTF-16 code units, so a text this long is over
+    // without counting.
+    if (text.length > maxLength * 2) return null;
+    final codePoints = text.runes.length;
+    return codePoints <= maxLength ? Text._(text, codePoints) : null;
+  }
 
   /// The text [text]. An [ArgumentError] when it is over [maxLength] code
   /// points.
   factory Text(String text) =>
       parse(text) ??
-      (throw ArgumentError.value(
-        text.runes.length,
-        'text',
-        'is over $maxLength code points',
-      ));
+      (throw ArgumentError('is over $maxLength code points', 'text'));
 
   final String text;
+
+  @override
+  final int codePointCount;
 
   @override
   String toJson() => text;
@@ -130,7 +132,10 @@ final class WholeNumber extends LiteralValue {
 
 /// Up to [maxItems] values in order.
 final class ListValue extends Value {
-  ListValue._(this.items, this.nodeCount, this.depth);
+  ListValue._(this.items, TreeSize size)
+    : nodeCount = size.nodeCount,
+      depth = size.depth,
+      codePointCount = size.codePointCount;
 
   /// The most items a list holds.
   static const maxItems = 100;
@@ -141,7 +146,7 @@ final class ListValue extends Value {
     if (items.length > maxItems) return null;
     final copy = List<Value>.unmodifiable(items);
     return switch (measureParent(copy)) {
-      (:final nodeCount, :final depth)? => ListValue._(copy, nodeCount, depth),
+      final size? => ListValue._(copy, size),
       null => null,
     };
   }
@@ -150,7 +155,7 @@ final class ListValue extends Value {
   /// there are more than [maxItems] or the list would pass [BoundedTree]'s
   /// limits.
   factory ListValue(List<Value> items) =>
-      withItems(items) ?? (throw overLimit(items.length, maxItems, 'items'));
+      withItems(items) ?? (throw overLimit(items, maxItems, 'items'));
 
   final List<Value> items;
 
@@ -159,6 +164,9 @@ final class ListValue extends Value {
 
   @override
   final int depth;
+
+  @override
+  final int codePointCount;
 
   @override
   List<Object> toJson() => [for (final item in items) item.toJson()];
@@ -173,7 +181,10 @@ final class ListValue extends Value {
 
 /// Up to [maxEntries] values under keys.
 final class RecordValue extends Value {
-  RecordValue._(this.entries, this.nodeCount, this.depth);
+  RecordValue._(this.entries, TreeSize size)
+    : nodeCount = size.nodeCount,
+      depth = size.depth,
+      codePointCount = size.codePointCount;
 
   /// The most entries a record holds.
   static const maxEntries = 100;
@@ -183,12 +194,11 @@ final class RecordValue extends Value {
   static RecordValue? withEntries(Map<RecordKey, Value> entries) {
     if (entries.length > maxEntries) return null;
     final copy = Map<RecordKey, Value>.unmodifiable(entries);
-    return switch (measureParent(copy.values)) {
-      (:final nodeCount, :final depth)? => RecordValue._(
-        copy,
-        nodeCount,
-        depth,
-      ),
+    return switch (measureParent(
+      copy.values,
+      ownCodePoints: codePointsOfKeys(copy.keys.map((k) => k.key)),
+    )) {
+      final size? => RecordValue._(copy, size),
       null => null,
     };
   }
@@ -198,7 +208,12 @@ final class RecordValue extends Value {
   /// [BoundedTree]'s limits.
   factory RecordValue(Map<RecordKey, Value> entries) =>
       withEntries(entries) ??
-      (throw overLimit(entries.length, maxEntries, 'entries'));
+      (throw overLimit(
+        entries.values.toList(),
+        maxEntries,
+        'entries',
+        ownCodePoints: codePointsOfKeys(entries.keys.map((k) => k.key)),
+      ));
 
   final Map<RecordKey, Value> entries;
 
@@ -207,6 +222,9 @@ final class RecordValue extends Value {
 
   @override
   final int depth;
+
+  @override
+  final int codePointCount;
 
   @override
   JsonObject toJson() => JsonObject.of({
