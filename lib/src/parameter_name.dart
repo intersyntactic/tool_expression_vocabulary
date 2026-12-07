@@ -1,22 +1,26 @@
-/// Parameter Names must be non-empty and not greater than 30 chars.
+/// The name of a parameter a tool declares: 1 to [maxLength] code points.
 final class ParameterName {
   ParameterName._(this.name);
 
-  static bool _valid(String name) => name.isNotEmpty && name.runes.length <= 30;
+  /// The most code points a name holds.
+  static const maxLength = 30;
 
-  static ParameterName? parse(String name) {
-    return _valid(name) ? ParameterName._(name) : null;
-  }
+  static bool _valid(String name) =>
+      name.isNotEmpty && name.runes.length <= maxLength;
 
-  factory ParameterName.of(String name) {
-    if (!_valid(name)) {
-      throw ArgumentError(
-        'ParameterNames cannot be empty or greater than 30 chars.',
-      );
-    }
+  /// The name [name] spells, or null when it is empty or over [maxLength].
+  static ParameterName? parse(String name) =>
+      _valid(name) ? ParameterName._(name) : null;
 
-    return ParameterName._(name);
-  }
+  /// The name [name]. An [ArgumentError] when it is empty or over
+  /// [maxLength].
+  factory ParameterName.of(String name) =>
+      parse(name) ??
+      (throw ArgumentError.value(
+        name,
+        'name',
+        'must be 1 to $maxLength code points',
+      ));
 
   final String name;
 

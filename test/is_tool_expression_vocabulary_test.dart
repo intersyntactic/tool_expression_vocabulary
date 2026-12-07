@@ -233,7 +233,7 @@ void main() {
       );
     });
 
-    test('a name of 30 characters is read; 31 is refused', () {
+    test('a name of 30 code points is read; 31 is refused', () {
       final thirty = 'a' * 30;
       expect(
         parse('{"parameterReference": {"parameter": "$thirty"}}'),
@@ -245,8 +245,8 @@ void main() {
       );
     });
 
-    test('a name is counted in characters, not UTF-16 units', () {
-      // Each emoji is 2 UTF-16 units but 1 character.
+    test('a name is counted in code points, not UTF-16 units', () {
+      // Each emoji is 2 UTF-16 units but 1 code point.
       final thirtyEmoji = '🙂' * 30;
       expect(
         parseDecoded({
@@ -254,6 +254,13 @@ void main() {
         }),
         equals(ParameterReference(parameter: ParameterName.of(thirtyEmoji))),
       );
+    });
+
+    test('a name is counted in code points, not grapheme clusters', () {
+      // `e` and a combining acute accent: 1 cluster, 2 code points.
+      const decomposedE = 'e\u0301';
+      expect(ParameterName.parse(decomposedE * 15), isNotNull);
+      expect(ParameterName.parse(decomposedE * 16), isNull);
     });
 
     test('a bad parameter is refused at /parameterReference/parameter', () {
