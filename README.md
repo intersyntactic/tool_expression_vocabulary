@@ -78,10 +78,35 @@ These three words mean different things here, and each means only one:
   `suffix`, or `lower`'s `text`.
 - A **parameter** is what a tool declares it takes, such as `number` on a
   tool that closes an issue. An expression refers to one by name:
-  `{"parameterReference": {"parameter": "number"}}`.
+  `{"parameterReference": {"parameter": "number"}}`. A parameter's name is
+  1 to 30 code points (`ParameterName.maxLength`).
 - An **argument** is the value a call supplies for a parameter, such as `42`.
   Arguments never appear in an expression: filling a tool's template
   replaces each parameter reference with its argument, outside this package.
+
+## How text is measured
+
+Two different units measure text, and each limit or operation says which it
+uses.
+
+- **This package's limits count code points**: a `ParameterName` is 1 to 30
+  and a `RecordKey` 1 to 64. A code point is one Unicode number, so `é`
+  written as one precomposed character is 1, and `é` written as `e` plus a
+  combining accent is 2. These limits only bound names, so a cheap,
+  version-free count is enough.
+- **TEL's operations work on grapheme clusters**: what a reader sees as one
+  character, such as `é` however it is written, or a flag emoji built from
+  two code points. `endsWith` puts both sides in Unicode Normalization Form C
+  (NFC), then compares whole clusters, under the default rules of Unicode
+  Standard Annex 29 in **Unicode 18.0.0**. Values themselves are never
+  normalized; only the comparison is.
+
+The Unicode version is part of what an expression means. Where two
+characters split into clusters can change between Unicode versions (18.0.0
+changed one rule, GB9c), so the same `endsWith` could give a different
+answer under another version. TEL fixes the version with its own tables,
+generated from the 18.0.0 data, rather than taking whatever version a
+library ships.
 
 ## Refusals
 
