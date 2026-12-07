@@ -2,6 +2,12 @@
 
 ## 0.2.0 (unreleased)
 
+- checked_json ^0.6.0. `parse` now refuses number text written as a
+  fraction whose double is whole (`2.0000000000000001`, `9007199254740990.6`,
+  `1e-400`), which 0.1.0 read as a whole number, and a number too large for a
+  double (`1e400`). A web build refuses a whole number at or past 2^53, as
+  the VM does.
+
 - `ParameterName.maxLength` (30). A name's limit is counted in code points,
   which its docs and refusals now say, in place of "characters".
 - The README says how text is measured: this package's limits count code
