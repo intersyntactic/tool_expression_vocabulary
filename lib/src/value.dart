@@ -1,10 +1,26 @@
+import 'package:checked_json/checked_json.dart';
+
 import 'entries_equal.dart';
 import 'items_equal.dart';
+import 'read_value.dart';
 import 'record_key.dart';
 
 /// What an expression works out to.
 sealed class Value {
   const Value();
+
+  /// The value the decoded JSON [json] holds, such as an argument a model
+  /// sent: a string, boolean, whole number, array or object.
+  ///
+  /// This reads data, never an expression: `{"lower": {"text": "A"}}` is a
+  /// [RecordValue] with one entry, not an operation. A [FormatException],
+  /// naming where as a JSON Pointer, for null, a fraction, a number past
+  /// ±[WholeNumber.max], or an object key that isn't a [RecordKey].
+  factory Value.fromJson(Object? json) => readValue(json, '');
+
+  /// This value as decoded JSON, which [Value.fromJson] reads back as an
+  /// equal value.
+  Object toJson();
 }
 
 /// A value an expression can hold written inside it, as a `Literal` does:
@@ -19,6 +35,9 @@ final class Boolean extends LiteralValue {
   const Boolean(this.value);
 
   @override
+  bool toJson() => value;
+
+  @override
   bool operator ==(Object other) {
     return other is Boolean && other.value == value;
   }
@@ -31,6 +50,9 @@ final class Boolean extends LiteralValue {
 final class Text extends LiteralValue {
   final String text;
   const Text(this.text);
+
+  @override
+  String toJson() => text;
 
   @override
   bool operator ==(Object other) {
@@ -63,6 +85,9 @@ final class WholeNumber extends LiteralValue {
   final int value;
 
   @override
+  int toJson() => value;
+
+  @override
   bool operator ==(Object other) =>
       other is WholeNumber && other.value == value;
 
@@ -76,6 +101,9 @@ final class ListValue extends Value {
   ListValue(List<Value> items) : items = List.unmodifiable(items);
 
   final List<Value> items;
+
+  @override
+  List<Object> toJson() => [for (final item in items) item.toJson()];
 
   @override
   bool operator ==(Object other) =>
@@ -92,6 +120,12 @@ final class RecordValue extends Value {
     : entries = Map.unmodifiable(entries);
 
   final Map<RecordKey, Value> entries;
+
+  @override
+  JsonObject toJson() => JsonObject.of({
+    for (final MapEntry(:key, :value) in entries.entries)
+      key.key: value.toJson(),
+  });
 
   @override
   bool operator ==(Object other) =>

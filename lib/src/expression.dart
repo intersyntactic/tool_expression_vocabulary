@@ -22,11 +22,7 @@ final class Literal extends Expression {
   final LiteralValue value;
 
   @override
-  Object toJson() => switch (value) {
-    Text(:final text) => text,
-    Boolean(value: final b) => b,
-    WholeNumber(value: final n) => n,
-  };
+  Object toJson() => value.toJson();
 
   @override
   bool operator ==(Object other) => other is Literal && other.value == value;

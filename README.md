@@ -22,6 +22,14 @@ reads: `parseDecoded(e.toJson()) == e` for every expression. A program that
 writes expressions inside its own documents calls it, so this package is the
 only writer of the format as well as its only reader.
 
+A `Value` has a JSON form too, for carrying one between programs, such as
+the arguments a model sent or what an expression worked out to:
+`Value.fromJson` and `toJson`. It is plain data: a string, boolean, whole
+number, array or object. The same object means different things to the two
+readers. `{"lower": {"text": "A"}}` read with `parseDecoded` is the
+operation `lower`, and read with `Value.fromJson` is a record with one entry
+named `lower`.
+
 ## How an expression is written
 
 A JSON string, boolean or whole number on its own is a literal: `"report.pdf"`,

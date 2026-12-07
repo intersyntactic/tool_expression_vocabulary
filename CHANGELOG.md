@@ -30,3 +30,7 @@
   values written bare in JSON. A list or record is written with `listOf` or
   `recordOf`, so a `Literal` can no longer hold a `ListValue` or
   `RecordValue`.
+- `Value.toJson` and `Value.fromJson`, a value's JSON: a string, boolean,
+  whole number, array or object. `fromJson` reads data, never an expression,
+  so `{"lower": …}` is a record. It refuses null, a fraction, and a key that
+  isn't a `RecordKey`, naming where as a JSON Pointer.

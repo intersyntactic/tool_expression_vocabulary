@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:checked_json/checked_json.dart';
 import 'package:test/test.dart';
 import 'package:is_tool_expression_vocabulary/is_tool_expression_vocabulary.dart';
 
@@ -695,6 +696,109 @@ void main() {
         ),
         '{"endsWith":{"text":{"lower":{"text":"REPORT.PDF"}},"suffix":3}}',
       );
+    });
+  });
+
+  group('values as JSON', () {
+    final every = <Value>[
+      Text('report.pdf'),
+      Text(''),
+      Boolean(true),
+      WholeNumber.of(0),
+      WholeNumber.of(WholeNumber.max),
+      WholeNumber.of(-WholeNumber.max),
+      ListValue([]),
+      RecordValue({}),
+      ListValue([
+        Text('a'),
+        RecordValue({
+          RecordKey.of('a/b~c'): ListValue([WholeNumber.of(3)]),
+          RecordKey.of('on'): Boolean(false),
+        }),
+      ]),
+    ];
+
+    test('fromJson reads every kind back as an equal value', () {
+      for (final v in every) {
+        expect(Value.fromJson(v.toJson()), equals(v), reason: '${v.toJson()}');
+      }
+    });
+
+    test('fromJson reads JSON text a checked_json decode gave back', () {
+      for (final v in every) {
+        final text = jsonEncode(v.toJson());
+        expect(
+          Value.fromJson(
+            decodeJsonRefusingDuplicateKeysAndUnsafeIntegers(text),
+          ),
+          equals(v),
+          reason: text,
+        );
+      }
+    });
+
+    test('toJson writes the JSON a reader expects', () {
+      expect(
+        jsonEncode(
+          RecordValue({
+            RecordKey.of('n'): WholeNumber.of(2),
+            RecordKey.of('xs'): ListValue([Text('a'), Boolean(true)]),
+          }).toJson(),
+        ),
+        '{"n":2,"xs":["a",true]}',
+      );
+    });
+
+    test('3.0 reads as the whole number 3', () {
+      expect(Value.fromJson(3.0), equals(WholeNumber.of(3)));
+    });
+
+    test('the same object is data as a value and an operation as an '
+        'expression', () {
+      const json = {
+        'lower': {'text': 'A'},
+      };
+      expect(
+        Value.fromJson(json),
+        equals(
+          RecordValue({
+            RecordKey.of('lower'): RecordValue({
+              RecordKey.of('text'): Text('A'),
+            }),
+          }),
+        ),
+      );
+      expect(parseDecoded(json), equals(Lower(text: Literal(Text('A')))));
+    });
+
+    test('refuses what is not a value, saying where', () {
+      final refused = <(Object?, String)>[
+        (null, ''),
+        (2.5, ''),
+        (WholeNumber.max + 1, ''),
+        ([1, null], '/1'),
+        (
+          {
+            'a/b': [2.5],
+          },
+          '/a~1b/0',
+        ),
+        ({'': 1}, '/'),
+        ({'k' * 65: 1}, '/${'k' * 65}'),
+      ];
+      for (final (json, at) in refused) {
+        expect(
+          () => Value.fromJson(json),
+          throwsA(
+            isA<FormatException>().having(
+              (e) => e.message,
+              'message',
+              endsWith('at: $at'),
+            ),
+          ),
+          reason: '$json',
+        );
+      }
     });
   });
 }
