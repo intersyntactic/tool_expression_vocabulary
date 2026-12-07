@@ -258,7 +258,7 @@ void main() {
 
     test('a name is counted in code points, not grapheme clusters', () {
       // `e` and a combining acute accent: 1 cluster, 2 code points.
-      const decomposedE = 'é';
+      const decomposedE = 'e\u0301';
       expect(ParameterName.parse(decomposedE * 15), isNotNull);
       expect(ParameterName.parse(decomposedE * 16), isNull);
     });

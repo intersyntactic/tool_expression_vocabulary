@@ -5,8 +5,8 @@
 - `ParameterName.maxLength` (30). A name's limit is counted in code points,
   which its docs and refusals now say, in place of "characters".
 - The README says how text is measured: this package's limits count code
-  points, while TEL's operations compare grapheme clusters in NFC under
-  Unicode 18.0.0.
+  points, while TEL compares grapheme clusters in NFC and lowers per code
+  point, both under Unicode 18.0.0.
 
 ## 0.1.0
 

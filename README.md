@@ -94,19 +94,24 @@ uses.
   written as one precomposed character is 1, and `é` written as `e` plus a
   combining accent is 2. These limits only bound names, so a cheap,
   version-free count is enough.
-- **TEL's operations work on grapheme clusters**: what a reader sees as one
-  character, such as `é` however it is written, or a flag emoji built from
-  two code points. `endsWith` puts both sides in Unicode Normalization Form C
-  (NFC), then compares whole clusters, under the default rules of Unicode
-  Standard Annex 29 in **Unicode 18.0.0**. Values themselves are never
-  normalized; only the comparison is.
+- **TEL's comparisons work on grapheme clusters**: what a reader sees as
+  one character, such as `é` however it is written, or a flag emoji built
+  from two code points. `endsWith` puts both sides in Unicode Normalization
+  Form C (NFC), then compares whole clusters, under the default rules of
+  Unicode Standard Annex 29 in **Unicode 18.0.0**. Values themselves are
+  never normalized; only the comparison is.
+- **TEL's `lower` works per code point**, because case mapping is defined
+  per code point: each one maps through TEL's own one-to-one table, Unicode
+  18.0.0's simple lowercase, without normalizing, so a decomposed `é` lowers
+  to a decomposed `é`. The special cases that change a character's length
+  or depend on its neighbours (`İ` → `i̇`, a final `Σ` → `ς`) are not used.
 
-The Unicode version is part of what an expression means. Where two
-characters split into clusters can change between Unicode versions (18.0.0
-changed one rule, GB9c), so the same `endsWith` could give a different
-answer under another version. TEL fixes the version with its own tables,
-generated from the 18.0.0 data, rather than taking whatever version a
-library ships.
+The Unicode version is part of what an expression means. Where characters
+split into clusters, and what a character lowers to, can change between
+Unicode versions (18.0.0 changed one clustering rule, GB9c), so the same
+expression could give a different answer under another version. TEL fixes
+the version with its own tables, generated from the 18.0.0 data, rather than
+taking whatever version a library ships.
 
 ## Refusals
 
