@@ -14,6 +14,22 @@
   points, while TEL compares grapheme clusters in NFC and lowers per code
   point, both under Unicode 18.0.0.
 
+- Size limits, each held by its type so a value or expression past one
+  can't be built; `parse` and `Value.fromJson` refuse one at its JSON
+  Pointer:
+  - `Text` is at most 16,384 code points (`Text.maxLength`), so at most
+    64 KiB of UTF-8. `Text.parse` gives null past it; `Text(…)` throws an
+    `ArgumentError` and is no longer `const`.
+  - `ListValue` holds at most 100 items and `RecordValue` 100 entries, as
+    `ListOf` and `RecordOf` do (`ListValue.maxItems`,
+    `RecordValue.maxEntries`), with `withItems` and `withEntries` giving
+    null past them.
+  - Every tree is at most 10,000 nodes and 32 levels (`BoundedTree.maxNodes`,
+    `BoundedTree.maxDepth`). `Value` and `Expression` implement
+    `BoundedTree`, so each has a `nodeCount` and `depth`. `Lower.withText`
+    and `EndsWith.withOperands` give null past a limit; `Lower(…)` and
+    `EndsWith(…)` throw and are no longer `const`.
+
 ## 0.1.0
 
 - TEL's stage-1 expressions, moved from tool_expression_language: `Value`

@@ -827,4 +827,137 @@ void main() {
       }
     });
   });
+
+  group('limits', () {
+    Matcher refusedAt(String location) => throwsA(
+      isA<FormatException>().having(
+        (e) => e.message,
+        'message',
+        endsWith('at: $location'),
+      ),
+    );
+
+    test('text holds up to 16,384 code points', () {
+      expect(Text.parse('a' * Text.maxLength)?.text, hasLength(16384));
+      expect(Text.parse('a' * (Text.maxLength + 1)), isNull);
+      expect(() => Text('a' * (Text.maxLength + 1)), throwsArgumentError);
+    });
+
+    test('text counts code points, not UTF-16 code units', () {
+      // Each emoji is 1 code point written as 2 UTF-16 code units.
+      expect(Text.parse('😀' * Text.maxLength), isNotNull);
+      expect(Text.parse('😀' * (Text.maxLength + 1)), isNull);
+    });
+
+    test('parse and Value.fromJson refuse text over the cap where it is', () {
+      final long = 'a' * (Text.maxLength + 1);
+      expect(
+        () => parseDecoded({
+          'lower': {'text': long},
+        }),
+        refusedAt('/lower/text'),
+      );
+      expect(() => Value.fromJson([long]), refusedAt('/0'));
+    });
+
+    test('a list or record value holds up to 100, as ListOf and RecordOf', () {
+      expect(ListValue.maxItems, ListOf.maxItems);
+      expect(RecordValue.maxEntries, RecordOf.maxEntries);
+      final texts = [for (var i = 0; i < 101; i++) Text('x')];
+      expect(ListValue.withItems(texts.sublist(1)), isNotNull);
+      expect(ListValue.withItems(texts), isNull);
+      expect(() => ListValue(texts), throwsArgumentError);
+      final entries = {
+        for (var i = 0; i < 101; i++) RecordKey.of('k$i'): Text('x'),
+      };
+      expect(RecordValue.withEntries(entries), isNull);
+      expect(() => RecordValue(entries), throwsArgumentError);
+      expect(
+        () => Value.fromJson({'xs': texts.map((t) => t.text).toList()}),
+        refusedAt('/xs'),
+      );
+      expect(
+        () => Value.fromJson({for (final k in entries.keys) k.key: 1}),
+        refusedAt(''),
+      );
+    });
+
+    test('a tree counts its nodes and levels', () {
+      final value = ListValue([Text('a'), ListValue([])]);
+      expect(value.nodeCount, 3);
+      expect(value.depth, 2);
+      final expression = EndsWith(
+        text: Lower(text: Literal(Text('A'))),
+        suffix: Literal(Text('a')),
+      );
+      expect(expression.nodeCount, 4);
+      expect(expression.depth, 3);
+    });
+
+    test('an expression nests up to 32 levels, each operation one level', () {
+      Expression lowers(int n) {
+        Expression e = Literal(Text('A'));
+        for (var i = 0; i < n; i++) {
+          e = Lower(text: e);
+        }
+        return e;
+      }
+
+      expect(lowers(31).depth, BoundedTree.maxDepth);
+      expect(Lower.withText(lowers(31)), isNull);
+      expect(() => Lower(text: lowers(31)), throwsArgumentError);
+
+      Object? lowersJson(int n) {
+        Object? json = 'A';
+        for (var i = 0; i < n; i++) {
+          json = {
+            'lower': {'text': json},
+          };
+        }
+        return json;
+      }
+
+      expect(parseDecoded(lowersJson(31)).depth, 32);
+      expect(() => parseDecoded(lowersJson(32)), refusedAt('/lower'));
+    });
+
+    test('a value nests up to 32 levels', () {
+      Object? nested(int n) {
+        Object? json = <Object?>[];
+        for (var i = 1; i < n; i++) {
+          json = [json];
+        }
+        return json;
+      }
+
+      expect(Value.fromJson(nested(32)).depth, 32);
+      expect(() => Value.fromJson(nested(33)), refusedAt(''));
+    });
+
+    test('a tree holds up to 10,000 nodes', () {
+      // 1 outer list + 100 inner lists, each 1 + width texts.
+      List<List<String>> grid(int width) => [
+        for (var i = 0; i < 100; i++) [for (var j = 0; j < width; j++) 'x'],
+      ];
+      expect(Value.fromJson(grid(98)).nodeCount, 1 + 100 * 99);
+      expect(() => Value.fromJson(grid(99)), refusedAt(''));
+
+      Object listOf(Object items) => {
+        'listOf': {'items': items},
+      };
+      Object gridExpression(int width) =>
+          listOf([for (final row in grid(width)) listOf(row)]);
+      expect(parseDecoded(gridExpression(98)).nodeCount, 1 + 100 * 99);
+      expect(() => parseDecoded(gridExpression(99)), refusedAt('/listOf'));
+    });
+
+    test('filling cannot build a tree past the limits', () {
+      // Each argument is within the limits; a list of them is not.
+      final wide = ListValue([
+        for (var i = 0; i < 100; i++) ListValue([Text('x')]),
+      ]);
+      expect(wide.nodeCount, 201);
+      expect(ListValue.withItems([for (var i = 0; i < 50; i++) wide]), isNull);
+    });
+  });
 }

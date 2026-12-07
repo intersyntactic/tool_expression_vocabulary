@@ -1,6 +1,7 @@
 import 'package:checked_json/checked_json.dart';
 
 import 'expression.dart';
+import 'bounded_tree.dart';
 import 'json_pointer.dart';
 import 'parameter_name.dart';
 import 'read_value.dart';
@@ -22,7 +23,7 @@ Expression parse(String json) =>
 Expression parseDecoded(Object? value) => _parse(value, '');
 
 Expression _parse(Object? json, String at) => switch (json) {
-  String s => Literal(Text(s)),
+  String s => Literal(readText(s, at)),
   bool b => Literal(Boolean(b)),
   num n => Literal(readWholeNumber(n, at)),
   _ => switch (JsonObject.parse(json)) {
@@ -53,7 +54,8 @@ Lower _parseLower(JsonObject o, [String at = '']) {
     );
   }
 
-  return Lower(text: _parse(operandObject['text'], '$at/text'));
+  return Lower.withText(_parse(operandObject['text'], '$at/text')) ??
+      (throw FormatException('makes $overTreeLimits, at: $at'));
 }
 
 EndsWith _parseEndsWith(JsonObject o, [String at = '']) {
@@ -65,10 +67,11 @@ EndsWith _parseEndsWith(JsonObject o, [String at = '']) {
     );
   }
 
-  return EndsWith(
-    text: _parse(operandsObject['text'], '$at/text'),
-    suffix: _parse(operandsObject['suffix'], '$at/suffix'),
-  );
+  return EndsWith.withOperands(
+        text: _parse(operandsObject['text'], '$at/text'),
+        suffix: _parse(operandsObject['suffix'], '$at/suffix'),
+      ) ??
+      (throw FormatException('makes $overTreeLimits, at: $at'));
 }
 
 ParameterReference _parseParameterReference(JsonObject o, [String at = '']) {
@@ -119,11 +122,10 @@ ListOf _parseListOf(JsonObject o, [String at = '']) {
     );
   }
 
-  return ListOf(
-    items: [
-      for (var i = 0; i < items.length; i++) _parse(items[i], '$at/items/$i'),
-    ],
-  );
+  return ListOf.withItems([
+        for (var i = 0; i < items.length; i++) _parse(items[i], '$at/items/$i'),
+      ]) ??
+      (throw FormatException('makes $overTreeLimits, at: $at'));
 }
 
 RecordOf _parseRecordOf(JsonObject o, [String at = '']) {
@@ -147,13 +149,12 @@ RecordOf _parseRecordOf(JsonObject o, [String at = '']) {
     );
   }
 
-  return RecordOf(
-    entries: {
-      for (final MapEntry(:key, :value) in entriesObject.entries)
-        readRecordKey(key, '$at/entries/${pointerToken(key)}'): _parse(
-          value,
-          '$at/entries/${pointerToken(key)}',
-        ),
-    },
-  );
+  return RecordOf.withEntries({
+        for (final MapEntry(:key, :value) in entriesObject.entries)
+          readRecordKey(key, '$at/entries/${pointerToken(key)}'): _parse(
+            value,
+            '$at/entries/${pointerToken(key)}',
+          ),
+      }) ??
+      (throw FormatException('makes $overTreeLimits, at: $at'));
 }

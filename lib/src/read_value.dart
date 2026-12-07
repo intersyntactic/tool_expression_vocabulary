@@ -1,5 +1,6 @@
 import 'package:checked_json/checked_json.dart';
 
+import 'bounded_tree.dart';
 import 'json_pointer.dart';
 import 'record_key.dart';
 import 'value.dart';
@@ -7,23 +8,41 @@ import 'value.dart';
 /// The value the decoded JSON [json] holds, refused with a [FormatException]
 /// naming its JSON Pointer under [at].
 Value readValue(Object? json, String at) => switch (json) {
-  String s => Text(s),
+  String s => readText(s, at),
   bool b => Boolean(b),
   num n => readWholeNumber(n, at),
-  List<Object?> items => ListValue([
-    for (var i = 0; i < items.length; i++) readValue(items[i], '$at/$i'),
-  ]),
+  List<Object?> items when items.length > ListValue.maxItems =>
+    throw FormatException(
+      'array holds more than ${ListValue.maxItems}, at: $at',
+    ),
+  List<Object?> items =>
+    ListValue.withItems([
+          for (var i = 0; i < items.length; i++) readValue(items[i], '$at/$i'),
+        ]) ??
+        (throw FormatException('makes $overTreeLimits, at: $at')),
   _ => switch (JsonObject.parse(json)) {
-    final o? => RecordValue({
-      for (final MapEntry(:key, :value) in o.entries)
-        readRecordKey(key, '$at/${pointerToken(key)}'): readValue(
-          value,
-          '$at/${pointerToken(key)}',
-        ),
-    }),
+    final o? when o.length > RecordValue.maxEntries => throw FormatException(
+      'object holds more than ${RecordValue.maxEntries}, at: $at',
+    ),
+    final o? =>
+      RecordValue.withEntries({
+            for (final MapEntry(:key, :value) in o.entries)
+              readRecordKey(key, '$at/${pointerToken(key)}'): readValue(
+                value,
+                '$at/${pointerToken(key)}',
+              ),
+          }) ??
+          (throw FormatException('makes $overTreeLimits, at: $at')),
     null => throw FormatException('not a value, at: $at'),
   },
 };
+
+/// [text] as a [Text], refused when it is over [Text.maxLength] code points.
+Text readText(String text, String at) =>
+    Text.parse(text) ??
+    (throw FormatException(
+      'text is over ${Text.maxLength} code points, at: $at',
+    ));
 
 /// [n] as a [WholeNumber]: `3`, or `3.0` as checked_json's [wholeNumber]
 /// reads one, but never `3.5`, and never past ±[WholeNumber.max].
