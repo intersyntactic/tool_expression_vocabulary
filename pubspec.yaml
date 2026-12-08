@@ -2,7 +2,7 @@ name: is_tool_expression_vocabulary
 description: >-
   The expressions of TEL, the tool expression language, and their JSON form:
   what an expression is and how one is read, without evaluating it.
-version: 0.1.0
+version: 0.2.0
 repository: https://github.com/intersyntactic/tool_expression_vocabulary
 
 environment:
