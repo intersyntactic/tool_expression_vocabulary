@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.1
+
+- `TreeSize`, exported: a tree's nodes, levels and code points, worked out
+  from its parts' sizes without building it. `TreeSize.of`, `.text`,
+  `.wholeNumber`, `.boolean`, `.parentOf` and `.parentOfCopies` make one;
+  `limitPassed` names the `BoundedTree` limit it passes, in the words a
+  refusal uses. Counts stop at `TreeSize.ceiling` (2^50).
+- `RecordKey.codePointCount`: the code points a key adds to its record.
+
 ## 0.2.0
 
 - checked_json ^0.6.0. `parse` now refuses number text written as a
