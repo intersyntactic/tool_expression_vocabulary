@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0 (unreleased)
+## 0.2.0
 
 - checked_json ^0.6.0. `parse` now refuses number text written as a
   fraction whose double is whole (`2.0000000000000001`, `9007199254740990.6`,
