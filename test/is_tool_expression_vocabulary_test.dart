@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:convert';
 
 import 'package:checked_json/checked_json.dart';
@@ -827,4 +828,300 @@ void main() {
       }
     });
   });
+
+  group('limits', () {
+    Matcher refusedAt(String location) => throwsA(
+      isA<FormatException>().having(
+        (e) => e.message,
+        'message',
+        endsWith('at: $location'),
+      ),
+    );
+
+    test('text holds up to 16,384 code points', () {
+      expect(Text.parse('a' * Text.maxLength)?.text, hasLength(16384));
+      expect(Text.parse('a' * (Text.maxLength + 1)), isNull);
+      expect(() => Text('a' * (Text.maxLength + 1)), throwsArgumentError);
+    });
+
+    test('text counts code points, not UTF-16 code units', () {
+      // Each emoji is 1 code point written as 2 UTF-16 code units.
+      expect(Text.parse('😀' * Text.maxLength), isNotNull);
+      expect(Text.parse('😀' * (Text.maxLength + 1)), isNull);
+    });
+
+    test('parse and Value.fromJson refuse text over the cap where it is', () {
+      final long = 'a' * (Text.maxLength + 1);
+      expect(
+        () => parseDecoded({
+          'lower': {'text': long},
+        }),
+        refusedAt('/lower/text'),
+      );
+      expect(() => Value.fromJson([long]), refusedAt('/0'));
+    });
+
+    test('a list or record value holds up to 100, as ListOf and RecordOf', () {
+      final texts = [for (var i = 0; i < 101; i++) Text('x')];
+      expect(ListValue.withItems(texts.sublist(1)), isNotNull);
+      expect(ListValue.withItems(texts), isNull);
+      expect(() => ListValue(texts), throwsArgumentError);
+      final entries = {
+        for (var i = 0; i < 101; i++) RecordKey.of('k$i'): Text('x'),
+      };
+      expect(RecordValue.withEntries(entries), isNull);
+      expect(() => RecordValue(entries), throwsArgumentError);
+      expect(
+        () => Value.fromJson({'xs': texts.map((t) => t.text).toList()}),
+        refusedAt('/xs'),
+      );
+      expect(
+        () => Value.fromJson({for (final k in entries.keys) k.key: 1}),
+        refusedAt(''),
+      );
+    });
+
+    test('a tree counts its nodes and levels', () {
+      final value = ListValue([Text('a'), ListValue([])]);
+      expect(value.nodeCount, 3);
+      expect(value.depth, 2);
+      final expression = EndsWith(
+        text: Lower(text: Literal(Text('A'))),
+        suffix: Literal(Text('a')),
+      );
+      expect(expression.nodeCount, 4);
+      expect(expression.depth, 3);
+    });
+
+    test('an expression nests up to 32 levels, each operation one level', () {
+      Expression lowers(int n) {
+        Expression e = Literal(Text('A'));
+        for (var i = 0; i < n; i++) {
+          e = Lower(text: e);
+        }
+        return e;
+      }
+
+      expect(lowers(31).depth, BoundedTree.maxDepth);
+      expect(Lower.withText(lowers(31)), isNull);
+      expect(() => Lower(text: lowers(31)), throwsArgumentError);
+
+      Object? lowersJson(int n) {
+        Object? json = 'A';
+        for (var i = 0; i < n; i++) {
+          json = {
+            'lower': {'text': json},
+          };
+        }
+        return json;
+      }
+
+      expect(parseDecoded(lowersJson(31)).depth, 32);
+      // Refused on the way down, at the operand that would be level 33.
+      expect(() => parseDecoded(lowersJson(32)), refusedAt('/lower/text' * 32));
+    });
+
+    test('a value nests up to 32 levels', () {
+      Object? nested(int n) {
+        Object? json = <Object?>[];
+        for (var i = 1; i < n; i++) {
+          json = [json];
+        }
+        return json;
+      }
+
+      expect(Value.fromJson(nested(32)).depth, 32);
+      expect(() => Value.fromJson(nested(33)), refusedAt('/0' * 32));
+    });
+
+    test(
+      'input nested far past the limit is refused, not a stack overflow',
+      () {
+        // jsonDecode has no nesting limit, so a caller can hand over any depth.
+        const deep = 100000;
+        final list = jsonDecode('[' * deep + ']' * deep);
+        expect(() => Value.fromJson(list), refusedAt('/0' * 32));
+
+        Object? lowers = 'A';
+        for (var i = 0; i < deep; i++) {
+          lowers = {
+            'lower': {'text': lowers},
+          };
+        }
+        // checked_json refuses an object nested past 512 levels before this
+        // package reads it; either way it is a refusal, not a crash.
+        expect(() => parseDecoded(lowers), throwsFormatException);
+      },
+    );
+
+    test('a tree holds up to 10,000 nodes', () {
+      // 1 outer list + 100 inner lists, each 1 + width texts.
+      List<List<String>> grid(int width) => [
+        for (var i = 0; i < 100; i++) [for (var j = 0; j < width; j++) 'x'],
+      ];
+      expect(Value.fromJson(grid(98)).nodeCount, 1 + 100 * 99);
+      expect(() => Value.fromJson(grid(99)), refusedAt(''));
+
+      Object listOf(Object items) => {
+        'listOf': {'items': items},
+      };
+      Object gridExpression(int width) =>
+          listOf([for (final row in grid(width)) listOf(row)]);
+      expect(parseDecoded(gridExpression(98)).nodeCount, 1 + 100 * 99);
+      expect(() => parseDecoded(gridExpression(99)), refusedAt('/listOf'));
+    });
+
+    test('every node with children refuses a tree past the limits', () {
+      // 1 + 100 * 100 = 10,001 nodes: each child is within the limits.
+      final wide = ListValue([for (var i = 0; i < 99; i++) Text('x')]);
+      final wideExpression = ListOf(
+        items: [for (var i = 0; i < 99; i++) Literal(Text('x'))],
+      );
+      final keys = [for (var i = 0; i < 100; i++) RecordKey.of('k$i')];
+      expect(RecordValue.withEntries({for (final k in keys) k: wide}), isNull);
+      expect(
+        RecordOf.withEntries({for (final k in keys) k: wideExpression}),
+        isNull,
+      );
+
+      // A chain at 32 levels has no room for an operation over it.
+      Expression chain = Literal(Text('A'));
+      for (var i = 0; i < 31; i++) {
+        chain = Lower(text: chain);
+      }
+      expect(
+        EndsWith.withOperands(text: chain, suffix: Literal(Text('a'))),
+        isNull,
+      );
+    });
+
+    test('a refusal in Dart names the limit that was passed', () {
+      final texts = [for (var i = 0; i < 101; i++) Text('x')];
+      expect(
+        () => ListValue(texts),
+        throwsA(
+          isA<ArgumentError>()
+              .having((e) => e.invalidValue, 'invalidValue', 101)
+              .having((e) => e.message, 'message', 'is over 100'),
+        ),
+      );
+      Matcher refusedWith(String message) => throwsA(
+        isA<ArgumentError>().having((e) => e.message, 'message', message),
+      );
+
+      Value nest(Value v, int n) => n == 0 ? v : nest(ListValue([v]), n - 1);
+      expect(
+        () => ListValue([nest(Text('x'), 31)]),
+        refusedWith('nests deeper than 32 levels'),
+      );
+
+      final row = ListValue([for (var i = 0; i < 99; i++) Text('x')]);
+      expect(
+        () => ListValue([for (var i = 0; i < 100; i++) row]),
+        refusedWith('holds more than 10000 nodes'),
+      );
+
+      final full = Text('a' * Text.maxLength);
+      expect(
+        () => ListValue([for (var i = 0; i < 65; i++) full]),
+        refusedWith('holds more than 1048576 code points of text'),
+      );
+    });
+
+    test('a tree holds up to 1,048,576 code points of text', () {
+      final full = Text('a' * Text.maxLength);
+      final sixtyFour = [for (var i = 0; i < 64; i++) full];
+      expect(ListValue(sixtyFour).codePointCount, BoundedTree.maxCodePoints);
+      expect(ListValue.withItems([...sixtyFour, Text('a')]), isNull);
+      expect(
+        () => Value.fromJson([for (var i = 0; i < 65; i++) full.text]),
+        refusedAt(''),
+      );
+    });
+
+    test('record keys and parameter names count as text', () {
+      final full = Text('a' * Text.maxLength);
+      // 64 full texts are exactly the limit, so the keys push it over.
+      final entries = {for (var i = 0; i < 64; i++) RecordKey.of('k$i'): full};
+      expect(RecordValue.withEntries(entries), isNull);
+      expect(RecordValue({RecordKey.of('key'): Text('ab')}).codePointCount, 5);
+      expect(
+        ParameterReference(parameter: ParameterName.of('title')).codePointCount,
+        5,
+      );
+      expect(Literal(Text('😀b')).codePointCount, 2);
+    });
+
+    test('a reader stops within one child of a tree limit', () {
+      // One group is 1 + 98 * 101 = 9,899 nodes, within the limit, and the
+      // same group object is shared 100 times: a small input that would be
+      // ~1,000,000 nodes if every child were read before the parent refused.
+      final group = [
+        for (var i = 0; i < 98; i++) List<Object?>.filled(100, true),
+      ];
+      final shared = _ReadCountingList(List<Object?>.filled(100, group));
+      expect(() => Value.fromJson(shared), refusedAt(''));
+      expect(shared.reads, 2);
+
+      final groupExpression = {
+        'listOf': {
+          'items': [
+            for (var i = 0; i < 98; i++)
+              {
+                'listOf': {'items': List<Object?>.filled(100, true)},
+              },
+          ],
+        },
+      };
+      // checked_json copies an object's lists before this package reads
+      // them, so reads can't be counted here; the refusal is the same one.
+      expect(
+        () => parseDecoded({
+          'listOf': {'items': List<Object?>.filled(100, groupExpression)},
+        }),
+        refusedAt('/listOf'),
+      );
+    });
+
+    test('text over twice the cap in UTF-16 is refused', () {
+      expect(Text.parse('a' * (Text.maxLength * 2 + 1)), isNull);
+      // Between 1 and 2 times the cap, code points decide.
+      // 16,384 code points in 32,767 UTF-16 code units.
+      expect(Text.parse('😀' * (Text.maxLength - 1) + 'a'), isNotNull);
+      expect(Text.parse('a' * (Text.maxLength * 2)), isNull);
+    });
+
+    test('filling cannot build a tree past the limits', () {
+      // Each argument is within the limits; a list of them is not.
+      final wide = ListValue([
+        for (var i = 0; i < 100; i++) ListValue([Text('x')]),
+      ]);
+      expect(wide.nodeCount, 201);
+      expect(ListValue.withItems([for (var i = 0; i < 50; i++) wide]), isNull);
+    });
+  });
+}
+
+/// A list that counts how many of its items have been read.
+final class _ReadCountingList extends ListBase<Object?> {
+  _ReadCountingList(this._items);
+
+  final List<Object?> _items;
+  var reads = 0;
+
+  @override
+  int get length => _items.length;
+
+  @override
+  set length(int newLength) => throw UnsupportedError('read-only');
+
+  @override
+  Object? operator [](int index) {
+    reads++;
+    return _items[index];
+  }
+
+  @override
+  void operator []=(int index, Object? value) =>
+      throw UnsupportedError('read-only');
 }

@@ -86,14 +86,16 @@ These three words mean different things here, and each means only one:
 
 ## How text is measured
 
-Two different units measure text, and each limit or operation says which it
-uses.
+Each unit has one job: limits count code points, comparisons count grapheme
+clusters, and a budget for what goes over the wire counts UTF-8 bytes. Each
+limit or operation says which it uses, and never says "characters".
 
-- **This package's limits count code points**: a `ParameterName` is 1 to 30
-  and a `RecordKey` 1 to 64. A code point is one Unicode number, so `é`
-  written as one precomposed character is 1, and `é` written as `e` plus a
-  combining accent is 2. These limits only bound names, so a cheap,
-  version-free count is enough.
+- **This package's limits count code points**: a `ParameterName` is 1 to 30,
+  a `RecordKey` 1 to 64, and a `Text` at most 16,384 (`Text.maxLength`). A
+  code point is one Unicode number, so `é` written as one precomposed
+  character is 1, and `é` written as `e` plus a combining accent is 2. The
+  count is cheap and the same under every Unicode version. A code point is
+  at most 4 bytes in UTF-8, so a text is at most 64 KiB.
 - **TEL's comparisons work on grapheme clusters**: what a reader sees as
   one character, such as `é` however it is written, or a flag emoji built
   from two code points. `endsWith` puts both sides in Unicode Normalization
@@ -113,6 +115,35 @@ Unicode versions (18.0.0 changed one clustering rule, GB9c), so the same
 expression could give a different answer under another version. TEL fixes
 the version with its own tables, generated from the 18.0.0 data, rather than
 taking whatever version a library ships.
+
+## How big a tree can grow
+
+Every value and expression is a tree, and none can be built past three
+limits (`BoundedTree.maxNodes`, `BoundedTree.maxDepth` and
+`BoundedTree.maxCodePoints`):
+
+- **10,000 nodes**, counting the root. Each value or expression is one node:
+  `ListValue([Text('a'), ListValue([])])` is 3. A `Literal` is one node; the
+  value written in it is not counted again.
+- **32 levels**, a node with no children being 1. Each expression is one
+  level, though its JSON nests two: `{"lower": {"text": "A"}}` is 2 levels,
+  the `lower` and its `"A"`.
+- **1,048,576 code points of text** (1 Mi, at most 4 MiB of UTF-8), counting
+  every text, record key and parameter name in the tree. Without it, 10,000
+  nodes of 16,384 code points each could make one tree of hundreds of
+  megabytes.
+
+A refusal names the limit that was passed: "nests deeper than 32 levels",
+"holds more than 10000 nodes", or "holds more than 1048576 code points of
+text".
+
+A `ListValue` holds at most 100 items and a `RecordValue` 100 entries, as
+`ListOf` and `RecordOf` do. Each node counts its own size when it is built,
+so a filled template, built from values that each keep to the limits, still
+can't pass them: the list that would is refused when it is built.
+`parse` and `Value.fromJson` refuse a tree past a limit at the node that
+passes it. Depth is refused on the way down, so reading input nested far
+deeper than 32 levels is a refusal, never a stack overflow.
 
 ## Refusals
 
