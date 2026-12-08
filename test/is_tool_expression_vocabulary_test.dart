@@ -1100,6 +1100,111 @@ void main() {
       expect(ListValue.withItems([for (var i = 0; i < 50; i++) wide]), isNull);
     });
   });
+
+  group('tree sizes', () {
+    test('a leaf\'s size is the size of the value it stands for', () {
+      expect(TreeSize.of(WholeNumber.of(7)), TreeSize.wholeNumber);
+      expect(TreeSize.of(const Boolean(true)), TreeSize.boolean);
+      expect(TreeSize.of(Text('héllo 🌍')), TreeSize.text(7));
+    });
+
+    test('a parent over sizes is the size of the parent built', () {
+      final record = RecordValue({
+        RecordKey.of('name'): Text('report'),
+        RecordKey.of('tags'): ListValue([Text('a'), Text('bc')]),
+        RecordKey.of('n'): WholeNumber.of(3),
+      });
+      final size = TreeSize.parentOf(
+        [
+          TreeSize.text(6),
+          TreeSize.parentOf([TreeSize.text(1), TreeSize.text(2)]),
+          TreeSize.wholeNumber,
+        ],
+        ownCodePoints: [
+          'name',
+          'tags',
+          'n',
+        ].map((k) => RecordKey.of(k).codePointCount).fold(0, (a, b) => a + b),
+      );
+      expect(size, TreeSize.of(record));
+    });
+
+    test('copies of one child are the size of the list built from them', () {
+      final item = ListValue([Text('xyz'), WholeNumber.of(1)]);
+      final list = ListValue(List.filled(40, item));
+      expect(TreeSize.parentOfCopies(40, TreeSize.of(item)), TreeSize.of(list));
+      expect(
+        TreeSize.parentOfCopies(40, TreeSize.of(item)),
+        TreeSize.parentOf(List.filled(40, TreeSize.of(item))),
+      );
+    });
+
+    test('no copies, or no children, is a leaf: one node, one level', () {
+      final empty = TreeSize.of(ListValue([]));
+      expect(TreeSize.parentOfCopies(0, TreeSize.text(500)), empty);
+      expect(TreeSize.parentOf([]), empty);
+      expect(
+        TreeSize.parentOfCopies(0, TreeSize.text(500), ownCodePoints: 4),
+        TreeSize.text(4),
+      );
+    });
+
+    test('a size past the limits keeps its count and names the limit '
+        'in the words a refusal uses', () {
+      final wide = ListValue([
+        for (var i = 0; i < 100; i++) ListValue([Text('x')]),
+      ]);
+      final size = TreeSize.parentOfCopies(50, TreeSize.of(wide));
+      expect(size.nodeCount, 1 + 50 * 201);
+      expect(size.limitPassed, 'holds more than 10000 nodes');
+      expect(
+        () => ListValue(List.filled(50, wide)),
+        throwsA(
+          isA<ArgumentError>().having(
+            (e) => e.message,
+            'message',
+            size.limitPassed,
+          ),
+        ),
+      );
+      expect(TreeSize.of(wide).limitPassed, isNull);
+      expect(
+        TreeSize.text(BoundedTree.maxCodePoints + 1).limitPassed,
+        'holds more than 1048576 code points of text',
+      );
+    });
+
+    test('copies nested past 64 bits stop at the ceiling', () {
+      var size = TreeSize.text(Text.maxLength);
+      for (var level = 0; level < 32; level++) {
+        size = TreeSize.parentOfCopies(ListValue.maxItems, size);
+      }
+      expect(size.nodeCount, TreeSize.ceiling);
+      expect(size.codePointCount, TreeSize.ceiling);
+      expect(size.depth, 33);
+      expect(size.limitPassed, 'nests deeper than 32 levels');
+
+      final summed = TreeSize.parentOf([size, size, size]);
+      expect(summed.nodeCount, TreeSize.ceiling);
+      expect(summed.codePointCount, TreeSize.ceiling);
+
+      final squared = TreeSize.parentOfCopies(TreeSize.ceiling, size);
+      expect(squared.nodeCount, TreeSize.ceiling);
+      expect(squared.codePointCount, TreeSize.ceiling);
+    });
+
+    test('a negative count is refused', () {
+      expect(() => TreeSize.text(-1), throwsArgumentError);
+      expect(
+        () => TreeSize.parentOfCopies(-1, TreeSize.boolean),
+        throwsArgumentError,
+      );
+      expect(
+        () => TreeSize.parentOf([], ownCodePoints: -1),
+        throwsArgumentError,
+      );
+    });
+  });
 }
 
 /// A list that counts how many of its items have been read.

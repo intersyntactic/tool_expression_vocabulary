@@ -22,6 +22,9 @@ final class RecordKey {
 
   final String key;
 
+  /// The code points of text this key adds to the record that holds it.
+  int get codePointCount => key.runes.length;
+
   @override
   bool operator ==(Object other) => other is RecordKey && other.key == key;
 

@@ -145,6 +145,16 @@ can't pass them: the list that would is refused when it is built.
 passes it. Depth is refused on the way down, so reading input nested far
 deeper than 32 levels is a refusal, never a stack overflow.
 
+To check a tree against the limits before building it, as a schema for
+values does, work out its `TreeSize` from the sizes of its parts:
+`TreeSize.text(n)`, `TreeSize.wholeNumber` and `TreeSize.boolean` for
+leaves, `TreeSize.parentOf` for a list or record over listed parts (a
+record's own code points are its keys', `RecordKey.codePointCount`), and
+`TreeSize.parentOfCopies` for up to n copies of one part without listing
+them. A size can be past the limits; its `limitPassed` names the limit in
+the words a refusal uses, or is null. Each count stops at `TreeSize.ceiling`
+(2^50), so copies nested many levels deep never overflow.
+
 ## Refusals
 
 `parse` refuses anything that is not an expression with a
