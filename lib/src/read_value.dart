@@ -78,10 +78,8 @@ WholeNumber readWholeNumber(num n, String at) =>
       'a number must be whole and at most ±${WholeNumber.max}, at: $at',
     ));
 
-/// [key] as a [RecordKey], refused when it is not 1 to
-/// [RecordKey.maxLength] code points.
+/// [key] as a [RecordKey], refused when it breaks
+/// [RecordKey.limits].
 RecordKey readRecordKey(String key, String at) =>
     RecordKey.parse(key) ??
-    (throw FormatException(
-      'key is not 1 to ${RecordKey.maxLength} code points, at: $at',
-    ));
+    (throw FormatException('key ${RecordKey.limits}, at: $at'));

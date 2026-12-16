@@ -62,7 +62,8 @@ whose `items` are expressions. It holds at most 100 of them
 A JSON object is a keyed expression, not a record: a record is written with
 `recordOf`, whose `entries` are an object of expressions under keys. It
 holds at most 100 entries (`RecordOf.maxEntries`), and may be empty. Each
-key is 1 to 64 code points (`RecordKey.maxLength`). The order of entries does not
+key is 1 to 64 grapheme clusters (`RecordKey.maxGraphemeClusters`) and at
+most 256 code points (`RecordKey.maxCodePoints`). The order of entries does not
 matter: two records with the same entries are equal.
 
 The key is the Dart class's name and each operand's name is the Dart
@@ -81,19 +82,29 @@ These three words mean different things here, and each means only one:
 - A **parameter** is what a tool declares it takes, such as `number` on a
   tool that closes an issue. An expression refers to one by name:
   `{"parameterReference": {"parameter": "number"}}`. A parameter's name is
-  1 to 30 code points (`ParameterName.maxLength`).
+  1 to 30 grapheme clusters (`ParameterName.maxGraphemeClusters`) and at
+  most 120 code points (`ParameterName.maxCodePoints`).
 - An **argument** is the value a call supplies for a parameter, such as `42`.
   Arguments never appear in an expression: filling a tool's template
   replaces each parameter reference with its argument, outside this package.
 
 ## How text is measured
 
-Each unit has one job: limits count code points, comparisons count grapheme
-clusters, and a budget for what goes over the wire counts UTF-8 bytes. Each
-limit or operation says which it uses, and never says "characters".
+Each unit has one job: a name's length counts grapheme clusters, a size
+limit counts code points, comparisons count grapheme clusters, and a budget
+for what goes over the wire counts UTF-8 bytes. Each limit or operation
+says which it uses, and never says "characters".
 
-- **This package's limits count code points**: a `ParameterName` is 1 to 30,
-  a `RecordKey` 1 to 64, and a `Text` at most 16,384 (`Text.maxLength`). A
+- **A name's length counts grapheme clusters**, the characters a person
+  sees, because "up to 30 characters" is a promise to the person writing
+  one: a `ParameterName` is 1 to 30, a `RecordKey` 1 to 64. Clusters are
+  found by UAX #29's default rules under Unicode 18.0.0
+  (`is_unicode_text`), so whether a name is valid depends on that version.
+  One cluster can hold any number of code points, so each name also has a
+  ceiling in code points, checked first: 120 for a `ParameterName`
+  (`maxCodePoints`), 256 for a `RecordKey`.
+- **This package's size limits count code points**: a `Text` is at most
+  16,384 (`Text.maxLength`), and a tree's text at most 1,048,576. A
   code point is one Unicode number, so `é` written as one precomposed
   character is 1, and `é` written as `e` plus a combining accent is 2. The
   count is cheap and the same under every Unicode version. A code point is

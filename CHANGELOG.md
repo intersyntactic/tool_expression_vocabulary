@@ -10,6 +10,15 @@ Breaking.
   holding plain decoded JSON passes `JsonValue.parse(json)`; one holding a
   field of a checked_json object passes `object.value('field')`.
 - `ParameterName` and `RecordKey` print as the text they hold.
+- A `ParameterName` is 1 to 30 grapheme clusters and a `RecordKey` 1 to 64,
+  where both counted code points: a name made of letters with combining
+  accents, or of emoji joined into one, now fits what a person sees as 30
+  characters. Each also has a ceiling in code points, checked first: 120
+  (`ParameterName.maxCodePoints`) and 256 (`RecordKey.maxCodePoints`).
+  `maxLength` on both is now `maxGraphemeClusters`. Refusals name both
+  limits (`ParameterName.limits`, `RecordKey.limits`). Clusters are UAX #29's
+  under Unicode 18.0.0, from `is_unicode_text` ^0.1.1, which needs Dart
+  ^3.14.0.
 
 ## 0.2.1
 

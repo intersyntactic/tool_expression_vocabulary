@@ -113,8 +113,7 @@ ParameterReference _parseParameterReference(JsonObject o, String at) {
 
   if (parameterName == null) {
     throw FormatException(
-      'parameter is not 1 to ${ParameterName.maxLength} code points, '
-      'at: $at/parameter',
+      'parameter ${ParameterName.limits}, at: $at/parameter',
     );
   }
 

@@ -6,10 +6,11 @@ version: 0.2.1
 repository: https://github.com/intersyntactic/tool_expression_vocabulary
 
 environment:
-  sdk: ^3.13.0
+  sdk: ^3.14.0
 
 dependencies:
   checked_json: ^0.6.0
+  is_unicode_text: ^0.1.1
 
 dev_dependencies:
   lints: ^6.1.0
