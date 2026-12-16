@@ -30,4 +30,7 @@ final class ParameterName {
 
   @override
   int get hashCode => name.hashCode;
+
+  @override
+  String toString() => name;
 }

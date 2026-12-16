@@ -5,33 +5,32 @@ import 'json_pointer.dart';
 import 'record_key.dart';
 import 'value.dart';
 
-/// The value the decoded JSON [json] holds, refused with a [FormatException]
-/// naming its JSON Pointer under [at].
-Value readValue(Object? json, String at) =>
+/// The value [json] holds, refused with a [FormatException] naming its JSON
+/// Pointer under [at].
+Value readValue(JsonValue json, String at) =>
     _readValue(json, at, BoundedTree.maxDepth);
 
-Value _readValue(Object? json, String at, int levelsLeft) {
+Value _readValue(JsonValue json, String at, int levelsLeft) {
   refuseIfTooDeep(levelsLeft, at);
   return switch (json) {
-    String s => readText(s, at),
-    bool b => Boolean(b),
-    num n => readWholeNumber(n, at),
-    List<Object?> items when items.length > ListValue.maxItems =>
+    JsonString(:final value) => readText(value, at),
+    JsonBoolean(:final value) => Boolean(value),
+    JsonNumber(:final value) => readWholeNumber(value, at),
+    JsonList items when items.length > ListValue.maxItems =>
       throw FormatException(
         'array holds more than ${ListValue.maxItems}, at: $at',
       ),
-    List<Object?> items => _readList(items, at, levelsLeft - 1),
-    _ => switch (JsonObject.parse(json)) {
-      final o? when o.length > RecordValue.maxEntries => throw FormatException(
+    JsonList items => _readList(items, at, levelsLeft - 1),
+    JsonObject o when o.length > RecordValue.maxEntries =>
+      throw FormatException(
         'object holds more than ${RecordValue.maxEntries}, at: $at',
       ),
-      final o? => _readRecord(o, at, levelsLeft - 1),
-      null => throw FormatException('not a value, at: $at'),
-    },
+    JsonObject o => _readRecord(o, at, levelsLeft - 1),
+    JsonNull() => throw FormatException('not a value, at: $at'),
   };
 }
 
-ListValue _readList(List<Object?> items, String at, int levelsLeft) {
+ListValue _readList(JsonList items, String at, int levelsLeft) {
   final read = <Value>[];
   for (var i = 0; i < items.length; i++) {
     read.add(_readValue(items[i], '$at/$i', levelsLeft));
@@ -43,9 +42,13 @@ ListValue _readList(List<Object?> items, String at, int levelsLeft) {
 RecordValue _readRecord(JsonObject o, String at, int levelsLeft) {
   final read = <RecordKey, Value>{};
   var keyCodePoints = 0;
-  for (final MapEntry(:key, :value) in o.entries) {
+  for (final key in o.keys) {
     final where = '$at/${pointerToken(key)}';
-    read[readRecordKey(key, where)] = _readValue(value, where, levelsLeft);
+    read[readRecordKey(key, where)] = _readValue(
+      o.value(key),
+      where,
+      levelsLeft,
+    );
     keyCodePoints += key.runes.length;
     refuseIfOverTreeLimits(at, read.values, ownCodePoints: keyCodePoints);
   }

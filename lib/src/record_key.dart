@@ -30,4 +30,7 @@ final class RecordKey {
 
   @override
   int get hashCode => key.hashCode;
+
+  @override
+  String toString() => key;
 }

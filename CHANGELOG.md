@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+Breaking.
+
+- `parseDecoded` and `Value.fromJson` take checked_json's sealed `JsonValue`
+  in place of `Object?`, so only a value checked_json has already checked
+  reaches them, and their readers name every kind of JSON value. A caller
+  holding plain decoded JSON passes `JsonValue.parse(json)`; one holding a
+  field of a checked_json object passes `object.value('field')`.
+- `ParameterName` and `RecordKey` print as the text they hold.
+
 ## 0.2.1
 
 - `TreeSize`, exported: a tree's nodes, levels and code points, worked out
