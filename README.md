@@ -53,6 +53,7 @@ expression always has one spelling:
 {"lower": {"text": {"lower": {"text": "Report.PDF"}}}}
 {"endsWith": {"text": "report.pdf", "suffix": ".pdf"}}
 {"endsWith": {"suffix": ".pdf", "text": "report.pdf"}}
+{"if": {"condition": {"endsWith": {"text": "report.pdf", "suffix": ".pdf"}}, "then": "PDF", "otherwise": "other"}}
 {"listOf": {"items": ["report", {"lower": {"text": "Q4"}}]}}
 {"recordOf": {"entries": {"name": "report", "draft": true}}}
 ```
@@ -80,7 +81,10 @@ kind can read them all.
 These three words mean different things here, and each means only one:
 
 - An **operand** is what an expression works on: `endsWith`'s `text` and
-  `suffix`, or `lower`'s `text`.
+  `suffix`, `lower`'s `text`, or `if`'s `condition`, `then` and `otherwise`
+  (not `else`, a Dart keyword). Which branch an `if` gives, and that its
+  condition must be a boolean, is for TEL's `evaluate`; this package only
+  says the shape.
 - A **parameter** is what a tool declares it takes, such as `number` on a
   tool that closes an issue. An expression refers to one by name:
   `{"parameterReference": {"parameter": "number"}}`. A parameter's name is

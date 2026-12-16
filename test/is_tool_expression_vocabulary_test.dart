@@ -232,6 +232,126 @@ void main() {
     });
   });
 
+  group('if', () {
+    Matcher refusedAt(String location) => throwsA(
+      isA<FormatException>().having(
+        (e) => e.message,
+        'message',
+        endsWith('at: $location'),
+      ),
+    );
+
+    test('reads a condition and its two branches', () {
+      expect(
+        parse(
+          '{"if": {"condition": {"endsWith": {"text": {"parameterReference": '
+          '{"parameter": "name"}}, "suffix": ".pdf"}}, '
+          '"then": "a PDF", "otherwise": 3}}',
+        ),
+        equals(
+          If(
+            condition: EndsWith(
+              text: ParameterReference(parameter: ParameterName.of('name')),
+              suffix: Literal(Text('.pdf')),
+            ),
+            then: Literal(Text('a PDF')),
+            otherwise: Literal(WholeNumber.of(3)),
+          ),
+        ),
+      );
+    });
+
+    test('writes the shape TEL reads', () {
+      expect(
+        jsonEncode(
+          If(
+            condition: Literal(Boolean(false)),
+            then: Literal(Text('a')),
+            otherwise: Literal(Text('b')),
+          ).toJson(),
+        ),
+        '{"if":{"condition":false,"otherwise":"b","then":"a"}}',
+      );
+    });
+
+    test('is one node over its three operands', () {
+      final expression = If(
+        condition: Literal(Boolean(true)),
+        then: Lower(text: Literal(Text('ab'))),
+        otherwise: Literal(Text('c')),
+      );
+      expect(expression.nodeCount, 5);
+      expect(expression.depth, 3);
+      expect(expression.codePointCount, 3);
+    });
+
+    test('takes exactly condition, then and otherwise', () {
+      final refused = <(Object?, String)>[
+        ({'if': 'a'}, '/if'),
+        (
+          {
+            'if': {'condition': true, 'then': 'a'},
+          },
+          '/if',
+        ),
+        (
+          {
+            'if': {'condition': true, 'then': 'a', 'otherwise': 'b', 'x': 1},
+          },
+          '/if',
+        ),
+        (
+          {
+            'if': {'condition': true, 'then': 'a', 'else': 'b'},
+          },
+          '/if/otherwise',
+        ),
+        (
+          {
+            'if': {'condition': true, 'then': 'a', 'otherwise': null},
+          },
+          '/if/otherwise',
+        ),
+        (
+          {
+            'if': {
+              'condition': [true],
+              'then': 'a',
+              'otherwise': 'b',
+            },
+          },
+          '/if/condition',
+        ),
+      ];
+      for (final (json, at) in refused) {
+        expect(() => expressionOf(json), refusedAt(at), reason: '$json');
+      }
+    });
+
+    test('an if past the tree limits is refused where it stands', () {
+      Expression deep = Literal(Boolean(true));
+      for (var i = 1; i < BoundedTree.maxDepth; i++) {
+        deep = Lower(text: deep);
+      }
+      expect(
+        If.withOperands(
+          condition: deep,
+          then: Literal(Text('a')),
+          otherwise: Literal(Text('b')),
+        ),
+        isNull,
+      );
+      expect(
+        () => If(
+          condition: deep,
+          then: Literal(Text('a')),
+          otherwise: Literal(Text('b')),
+        ),
+        throwsArgumentError,
+      );
+    });
+  });
+
   group('parameter references', () {
     test('reads a reference to a parameter by name', () {
       expect(
@@ -723,6 +843,11 @@ void main() {
       Literal(WholeNumber.of(-WholeNumber.max)),
       Lower(text: Literal(Text('A'))),
       EndsWith(text: Literal(Text('a.pdf')), suffix: Literal(Text('.pdf'))),
+      If(
+        condition: Literal(Boolean(true)),
+        then: Literal(Text('yes')),
+        otherwise: Lower(text: Literal(Text('NO'))),
+      ),
       ParameterReference(parameter: ParameterName.of('number')),
       ListOf(items: []),
       RecordOf(entries: {}),
