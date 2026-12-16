@@ -43,10 +43,6 @@ Expression _parse(JsonValue? json, String at, int levelsLeft) {
   };
 }
 
-/// The field [key] of [o], or null when [o] has none.
-JsonValue? _operand(JsonObject o, String key) =>
-    o.has(key) ? o.value(key) : null;
-
 /// The keyed expression [o] at [at], whose operands have [levelsLeft]
 /// levels free.
 Expression _parseKeyedExpression(JsonObject o, String at, int levelsLeft) =>
@@ -71,7 +67,11 @@ Lower _parseLower(JsonObject o, String at, int levelsLeft) {
     );
   }
 
-  final text = _parse(_operand(operandObject, 'text'), '$at/text', levelsLeft);
+  final text = _parse(
+    operandObject.valueOrNull('text'),
+    '$at/text',
+    levelsLeft,
+  );
   return Lower.withText(text) ?? (throw overTreeLimitsAt(at, [text]));
 }
 
@@ -84,9 +84,13 @@ EndsWith _parseEndsWith(JsonObject o, String at, int levelsLeft) {
     );
   }
 
-  final text = _parse(_operand(operandsObject, 'text'), '$at/text', levelsLeft);
+  final text = _parse(
+    operandsObject.valueOrNull('text'),
+    '$at/text',
+    levelsLeft,
+  );
   final suffix = _parse(
-    _operand(operandsObject, 'suffix'),
+    operandsObject.valueOrNull('suffix'),
     '$at/suffix',
     levelsLeft,
   );
@@ -103,7 +107,7 @@ ParameterReference _parseParameterReference(JsonObject o, String at) {
     );
   }
 
-  final parameterNameString = _operand(operandObject, 'parameter');
+  final parameterNameString = operandObject.valueOrNull('parameter');
 
   if (parameterNameString is! JsonString) {
     throw FormatException("Parameter name must be a String, at: $at/parameter");
@@ -129,7 +133,7 @@ ListOf _parseListOf(JsonObject o, String at, int levelsLeft) {
     );
   }
 
-  final items = _operand(operandObject, 'items');
+  final items = operandObject.valueOrNull('items');
 
   if (items is! JsonList) {
     throw FormatException("items must be a JSON array, at: $at/items");
@@ -158,7 +162,7 @@ RecordOf _parseRecordOf(JsonObject o, String at, int levelsLeft) {
     );
   }
 
-  final entriesObject = _operand(operandObject, 'entries');
+  final entriesObject = operandObject.valueOrNull('entries');
 
   if (entriesObject is! JsonObject) {
     throw FormatException("entries must be a JSON object, at: $at/entries");
@@ -172,13 +176,11 @@ RecordOf _parseRecordOf(JsonObject o, String at, int levelsLeft) {
 
   final parsed = <RecordKey, Expression>{};
   var keyCodePoints = 0;
-  for (final key in entriesObject.keys) {
+  for (final (:key, :value, where: _) in entriesObject.decodedFields(
+    (v) => v,
+  )) {
     final where = '$at/entries/${pointerToken(key)}';
-    parsed[readRecordKey(key, where)] = _parse(
-      entriesObject.value(key),
-      where,
-      levelsLeft,
-    );
+    parsed[readRecordKey(key, where)] = _parse(value, where, levelsLeft);
     keyCodePoints += key.runes.length;
     refuseIfOverTreeLimits(at, parsed.values, ownCodePoints: keyCodePoints);
   }

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 Breaking.
 
@@ -9,6 +9,14 @@ Breaking.
   reaches them, and their readers name every kind of JSON value. A caller
   holding plain decoded JSON passes `JsonValue.parse(json)`; one holding a
   field of a checked_json object passes `object.value('field')`.
+- checked_json ^0.7.0. Before this package sees any JSON, checked_json now
+  refuses more than `jsonValueCountLimit` values in all (so a Dart value
+  that holds one list at many places can't make `JsonValue.parse` copy
+  without end), a lone surrogate or noncharacter in any string, and a whole
+  number from 2^53 up to 1e21 in size. Such input is refused in
+  checked_json's words, before this package's own limits.
+- `toJson` writes every object's keys sorted (RFC 8785's order), so one
+  expression has one spelling: `{"endsWith":{"suffix":…,"text":…}}`.
 - `ParameterName` and `RecordKey` print as the text they hold.
 - A `ParameterName` is 1 to 30 grapheme clusters and a `RecordKey` 1 to 64,
   where both counted code points: a name made of letters with combining

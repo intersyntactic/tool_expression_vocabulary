@@ -44,7 +44,9 @@ key, and the key says which kind of expression it is.
 
 Under the key is always an object of named operands, even when there is
 only one. The names say which operand is which, so they can be written in
-any order, and every kind of expression has the same shape:
+any order, and every kind of expression has the same shape. `toJson` writes
+every object's keys sorted (RFC 8785's order, from checked_json), so one
+expression always has one spelling:
 
 ```json
 {"lower": {"text": "REPORT.PDF"}}
@@ -150,6 +152,11 @@ limits (`BoundedTree.maxNodes`, `BoundedTree.maxDepth` and
 A refusal names the limit that was passed: "nests deeper than 32 levels",
 "holds more than 10000 nodes", or "holds more than 1048576 code points of
 text".
+
+These limits are checked after checked_json has read the JSON, which refuses
+more than `jsonValueCountLimit` values in all, wherever they sit. That
+checked_json limit comes first, so JSON far past 10,000 nodes may be refused
+in checked_json's words rather than these.
 
 A `ListValue` holds at most 100 items and a `RecordValue` 100 entries, as
 `ListOf` and `RecordOf` do. Each node counts its own size when it is built,
