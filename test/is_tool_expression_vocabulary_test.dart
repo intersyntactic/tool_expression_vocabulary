@@ -252,7 +252,7 @@ void main() {
       );
     });
 
-    test('a name of 30 code points is read; 31 is refused', () {
+    test('a name of 30 grapheme clusters is read; 31 is refused', () {
       final thirty = 'a' * 30;
       expect(
         parse('{"parameterReference": {"parameter": "$thirty"}}'),
@@ -275,11 +275,30 @@ void main() {
       );
     });
 
-    test('a name is counted in code points, not grapheme clusters', () {
+    test('a name is counted in grapheme clusters, not code points', () {
       // `e` and a combining acute accent: 1 cluster, 2 code points.
       const decomposedE = 'e\u0301';
-      expect(ParameterName.parse(decomposedE * 15), isNotNull);
-      expect(ParameterName.parse(decomposedE * 16), isNull);
+      expect(ParameterName.parse(decomposedE * 30), isNotNull);
+      expect(ParameterName.parse(decomposedE * 31), isNull);
+      // A family emoji joined by zero-width joiners: 1 cluster, 7 code points.
+      const family = '\u{1F468}\u200D\u{1F469}\u200D\u{1F467}\u200D\u{1F466}';
+      expect(ParameterName.parse(family * 17), isNotNull); // 119 code points
+    });
+
+    test('a name past 120 code points is refused, however few clusters', () {
+      // One cluster: `e` and a run of combining acute accents.
+      expect(ParameterName.parse('e${'\u0301' * 119}'), isNotNull);
+      expect(ParameterName.parse('e${'\u0301' * 120}'), isNull);
+      expect(
+        () => ParameterName.of('e${'\u0301' * 120}'),
+        throwsA(
+          isA<ArgumentError>().having(
+            (e) => e.message,
+            'message',
+            'must be 1 to 30 grapheme clusters and at most 120 code points',
+          ),
+        ),
+      );
     });
 
     test('a bad parameter is refused at /parameterReference/parameter', () {
@@ -544,7 +563,7 @@ void main() {
       );
     });
 
-    test('keys of 1 to 64 code points are read; others are refused', () {
+    test('keys of 1 to 64 grapheme clusters are read; others are refused', () {
       final longest = '🙂' * 64; // 64 code points, 128 UTF-16 units
       expect(
         expressionOf({
@@ -569,6 +588,33 @@ void main() {
           },
         }),
         refusedAt('/recordOf/entries/'),
+      );
+    });
+
+    test('a key is 64 clusters and at most 256 code points', () {
+      const decomposedE = 'e\u0301'; // 1 cluster, 2 code points
+      expect(RecordKey.parse(decomposedE * 64), isNotNull);
+      expect(RecordKey.parse(decomposedE * 65), isNull);
+      // One cluster: `e` and a run of combining acute accents.
+      expect(RecordKey.parse('e${'\u0301' * 255}'), isNotNull);
+      final tooManyCodePoints = 'e${'\u0301' * 256}';
+      expect(RecordKey.parse(tooManyCodePoints), isNull);
+      expect(
+        () => expressionOf({
+          'recordOf': {
+            'entries': {tooManyCodePoints: 'x'},
+          },
+        }),
+        throwsA(
+          isA<FormatException>().having(
+            (e) => e.message,
+            'message',
+            startsWith(
+              'key must be 1 to 64 grapheme clusters and at most 256 '
+              'code points, at: ',
+            ),
+          ),
+        ),
       );
     });
 
