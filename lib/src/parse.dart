@@ -49,6 +49,7 @@ Expression _parseKeyedExpression(JsonObject o, String at, int levelsLeft) =>
     switch (o.keys.toList()) {
       ['lower'] => _parseLower(o, '$at/lower', levelsLeft),
       ['endsWith'] => _parseEndsWith(o, '$at/endsWith', levelsLeft),
+      ['if'] => _parseIf(o, '$at/if', levelsLeft),
       ['parameterReference'] => _parseParameterReference(
         o,
         '$at/parameterReference',
@@ -73,6 +74,38 @@ Lower _parseLower(JsonObject o, String at, int levelsLeft) {
     levelsLeft,
   );
   return Lower.withText(text) ?? (throw overTreeLimitsAt(at, [text]));
+}
+
+If _parseIf(JsonObject o, String at, int levelsLeft) {
+  final operandsObject = o.value('if');
+
+  if (operandsObject is! JsonObject || operandsObject.length != 3) {
+    throw FormatException(
+      "If takes a JSON object with 3 key/value pairs, at: $at",
+    );
+  }
+
+  final condition = _parse(
+    operandsObject.valueOrNull('condition'),
+    '$at/condition',
+    levelsLeft,
+  );
+  final then = _parse(
+    operandsObject.valueOrNull('then'),
+    '$at/then',
+    levelsLeft,
+  );
+  final otherwise = _parse(
+    operandsObject.valueOrNull('otherwise'),
+    '$at/otherwise',
+    levelsLeft,
+  );
+  return If.withOperands(
+        condition: condition,
+        then: then,
+        otherwise: otherwise,
+      ) ??
+      (throw overTreeLimitsAt(at, [condition, then, otherwise]));
 }
 
 EndsWith _parseEndsWith(JsonObject o, String at, int levelsLeft) {

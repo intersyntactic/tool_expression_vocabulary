@@ -4,6 +4,11 @@
 
 Breaking.
 
+- `If(condition: …, then: …, otherwise: …)`, written
+  `{"if": {"condition": …, "then": …, "otherwise": …}}`, all three
+  required and no others. It is one node over its three operands. A new
+  case of the sealed `Expression`, so a switch over every kind of
+  expression must name it.
 - `parseDecoded` and `Value.fromJson` take checked_json's sealed `JsonValue`
   in place of `Object?`, so only a value checked_json has already checked
   reaches them, and their readers name every kind of JSON value. A caller

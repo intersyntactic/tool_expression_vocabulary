@@ -131,6 +131,70 @@ final class EndsWith extends Expression {
   int get hashCode => Object.hash(text, suffix);
 }
 
+/// [then] when [condition] is true, and [otherwise] when it is false.
+final class If extends Expression {
+  If._(this.condition, this.then, this.otherwise, TreeSize size)
+    : nodeCount = size.nodeCount,
+      depth = size.depth,
+      codePointCount = size.codePointCount;
+
+  /// [then] or [otherwise] by [condition], or null when it would pass
+  /// [BoundedTree]'s limits.
+  static If? withOperands({
+    required Expression condition,
+    required Expression then,
+    required Expression otherwise,
+  }) => switch (measureParent([condition, then, otherwise])) {
+    final size? => If._(condition, then, otherwise, size),
+    null => null,
+  };
+
+  /// [then] or [otherwise] by [condition]. An [ArgumentError] when it would
+  /// pass [BoundedTree]'s limits.
+  factory If({
+    required Expression condition,
+    required Expression then,
+    required Expression otherwise,
+  }) =>
+      withOperands(condition: condition, then: then, otherwise: otherwise) ??
+      (throw ArgumentError(
+        overTreeLimits([condition, then, otherwise]),
+        'condition, then and otherwise',
+      ));
+
+  final Expression condition;
+  final Expression then;
+  final Expression otherwise;
+
+  @override
+  final int nodeCount;
+
+  @override
+  final int depth;
+
+  @override
+  final int codePointCount;
+
+  @override
+  JsonObject toJson() => JsonObject.of({
+    'if': {
+      'condition': condition.toJson(),
+      'then': then.toJson(),
+      'otherwise': otherwise.toJson(),
+    },
+  });
+
+  @override
+  bool operator ==(Object other) =>
+      other is If &&
+      other.condition == condition &&
+      other.then == then &&
+      other.otherwise == otherwise;
+
+  @override
+  int get hashCode => Object.hash(condition, then, otherwise);
+}
+
 /// A reference to the tool's [parameter]; filling the template replaces it
 /// with the argument the call supplied.
 final class ParameterReference extends Expression {
