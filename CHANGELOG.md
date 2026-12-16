@@ -14,7 +14,7 @@ Breaking.
   reaches them, and their readers name every kind of JSON value. A caller
   holding plain decoded JSON passes `JsonValue.parse(json)`; one holding a
   field of a checked_json object passes `object.value('field')`.
-- checked_json ^0.7.0. Before this package sees any JSON, checked_json now
+- checked_json ^0.7.2. Before this package sees any JSON, checked_json now
   refuses more than `jsonValueCountLimit` values in all (so a Dart value
   that holds one list at many places can't make `JsonValue.parse` copy
   without end), a lone surrogate or noncharacter in any string, and a whole
