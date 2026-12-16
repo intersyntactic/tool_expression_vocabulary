@@ -28,7 +28,7 @@ linter:
 # nested under `analyzer:` the rules never run and analysis still reports clean.
 plugins:
   is_lint_rules:
-    version: ^0.1.4
+    version: ^0.1.11
     diagnostics:
       no_dynamic: true
       no_cast_from_untyped: true
