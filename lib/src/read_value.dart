@@ -42,13 +42,9 @@ ListValue _readList(JsonList items, String at, int levelsLeft) {
 RecordValue _readRecord(JsonObject o, String at, int levelsLeft) {
   final read = <RecordKey, Value>{};
   var keyCodePoints = 0;
-  for (final key in o.keys) {
+  for (final (:key, :value, where: _) in o.decodedFields((v) => v)) {
     final where = '$at/${pointerToken(key)}';
-    read[readRecordKey(key, where)] = _readValue(
-      o.value(key),
-      where,
-      levelsLeft,
-    );
+    read[readRecordKey(key, where)] = _readValue(value, where, levelsLeft);
     keyCodePoints += key.runes.length;
     refuseIfOverTreeLimits(at, read.values, ownCodePoints: keyCodePoints);
   }

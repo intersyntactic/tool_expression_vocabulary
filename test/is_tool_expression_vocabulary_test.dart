@@ -758,7 +758,7 @@ void main() {
       }
     });
 
-    test('writes the spelling the README gives', () {
+    test('writes keys sorted, so one expression has one spelling', () {
       expect(
         jsonEncode(
           EndsWith(
@@ -766,7 +766,7 @@ void main() {
             suffix: Literal(WholeNumber.of(3)),
           ).toJson(),
         ),
-        '{"endsWith":{"text":{"lower":{"text":"REPORT.PDF"}},"suffix":3}}',
+        '{"endsWith":{"suffix":3,"text":{"lower":{"text":"REPORT.PDF"}}}}',
       );
     });
   });
@@ -846,7 +846,7 @@ void main() {
       final refused = <(Object?, String)>[
         (null, ''),
         (2.5, ''),
-        (WholeNumber.max + 1, ''),
+        (1e21, ''), // whole, but past WholeNumber.max
         ([1, null], '/1'),
         (
           {
@@ -1097,11 +1097,13 @@ void main() {
 
     test('a tree of groups each within the limits is refused at the top', () {
       // One group is 1 + 98 * 101 = 9,899 nodes, within the limit; two are
-      // past it, so the refusal names the list that holds them.
+      // past it, so the refusal names the list that holds them. Two, not
+      // more, keep the JSON under checked_json's jsonValueCountLimit, which
+      // would refuse it first.
       final group = [
         for (var i = 0; i < 98; i++) List<Object?>.filled(100, true),
       ];
-      expect(() => valueOf(List<Object?>.filled(100, group)), refusedAt(''));
+      expect(() => valueOf(List<Object?>.filled(2, group)), refusedAt(''));
 
       final groupExpression = {
         'listOf': {
@@ -1115,7 +1117,7 @@ void main() {
       };
       expect(
         () => expressionOf({
-          'listOf': {'items': List<Object?>.filled(100, groupExpression)},
+          'listOf': {'items': List<Object?>.filled(2, groupExpression)},
         }),
         refusedAt('/listOf'),
       );
