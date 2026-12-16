@@ -11,9 +11,9 @@ import 'value.dart';
 sealed class Expression implements BoundedTree {
   const Expression();
 
-  /// This expression as decoded JSON, which `parseDecoded` reads back as an
-  /// equal expression: a `String`, `bool` or `int` for a [Literal], and a
-  /// [JsonObject] for every other kind.
+  /// This expression as decoded JSON: a `String`, `bool` or `int` for a
+  /// [Literal], and a [JsonObject] for every other kind. `parseDecoded` reads
+  /// it back, through [JsonValue.parse], as an equal expression.
   Object toJson();
 }
 

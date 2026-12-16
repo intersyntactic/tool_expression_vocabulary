@@ -19,10 +19,10 @@ sealed class Value implements BoundedTree {
   /// ±[WholeNumber.max], text over [Text.maxLength] code points, an array or
   /// object over its cap, an object key that isn't a [RecordKey], or a tree
   /// past [BoundedTree]'s limits.
-  factory Value.fromJson(Object? json) => readValue(json, '');
+  factory Value.fromJson(JsonValue json) => readValue(json, '');
 
-  /// This value as decoded JSON, which [Value.fromJson] reads back as an
-  /// equal value.
+  /// This value as decoded JSON, which [Value.fromJson] reads back, through
+  /// [JsonValue.parse], as an equal value.
   Object toJson();
 }
 

@@ -1,4 +1,3 @@
-import 'dart:collection';
 import 'dart:convert';
 
 import 'package:checked_json/checked_json.dart';
@@ -8,7 +7,7 @@ import 'package:is_tool_expression_vocabulary/is_tool_expression_vocabulary.dart
 void main() {
   group('stage 1: parse', () {
     test('reads the same expression from decoded JSON', () {
-      final expression = parseDecoded({
+      final expression = expressionOf({
         'endsWith': {
           'text': {
             'lower': {'text': 'REPORT.DOCX'},
@@ -105,7 +104,7 @@ void main() {
 
       for (final json in refused) {
         expect(
-          () => parseDecoded(json),
+          () => expressionOf(json),
           throwsFormatException,
           reason: '$json',
         );
@@ -114,7 +113,7 @@ void main() {
 
     test('a refusal says where in the tree it is', () {
       expect(
-        () => parseDecoded({
+        () => expressionOf({
           'endsWith': {
             'text': {
               'lower': {
@@ -144,7 +143,7 @@ void main() {
 
     test('3.0 is the whole number 3, as checked_json reads one', () {
       expect(parse('3.0'), equals(Literal(WholeNumber.of(3))));
-      expect(parseDecoded(3.0), equals(Literal(WholeNumber.of(3))));
+      expect(expressionOf(3.0), equals(Literal(WholeNumber.of(3))));
     });
 
     test('reads one inside a list and a record', () {
@@ -182,7 +181,7 @@ void main() {
         -WholeNumber.max - 1,
         9007199254740992.0,
       ]) {
-        expect(() => parseDecoded(n), throwsFormatException, reason: '$n');
+        expect(() => expressionOf(n), throwsFormatException, reason: '$n');
       }
     });
 
@@ -269,7 +268,7 @@ void main() {
       // Each emoji is 2 UTF-16 units but 1 code point.
       final thirtyEmoji = '🙂' * 30;
       expect(
-        parseDecoded({
+        expressionOf({
           'parameterReference': {'parameter': thirtyEmoji},
         }),
         equals(ParameterReference(parameter: ParameterName.of(thirtyEmoji))),
@@ -293,7 +292,7 @@ void main() {
 
       for (final parameter in refused) {
         expect(
-          () => parseDecoded({
+          () => expressionOf({
             'parameterReference': {'parameter': parameter},
           }),
           throwsA(
@@ -322,7 +321,7 @@ void main() {
 
       for (final json in refused) {
         expect(
-          () => parseDecoded(json),
+          () => expressionOf(json),
           throwsFormatException,
           reason: '$json',
         );
@@ -361,13 +360,13 @@ void main() {
       List<Object?> strings(int n) => [for (var i = 0; i < n; i++) '$i'];
 
       expect(
-        parseDecoded({
+        expressionOf({
           'listOf': {'items': strings(100)},
         }),
         isA<ListOf>().having((l) => l.items, 'items', hasLength(100)),
       );
       expect(
-        () => parseDecoded({
+        () => expressionOf({
           'listOf': {'items': strings(101)},
         }),
         throwsA(
@@ -382,7 +381,7 @@ void main() {
 
     test('a bad item is refused at its place in the list', () {
       expect(
-        () => parseDecoded({
+        () => expressionOf({
           'listOf': {
             'items': [
               'ok',
@@ -419,7 +418,7 @@ void main() {
 
       for (final json in refused) {
         expect(
-          () => parseDecoded(json),
+          () => expressionOf(json),
           throwsFormatException,
           reason: '$json',
         );
@@ -532,13 +531,13 @@ void main() {
       };
 
       expect(
-        parseDecoded({
+        expressionOf({
           'recordOf': {'entries': strings(100)},
         }),
         isA<RecordOf>().having((r) => r.entries, 'entries', hasLength(100)),
       );
       expect(
-        () => parseDecoded({
+        () => expressionOf({
           'recordOf': {'entries': strings(101)},
         }),
         refusedAt('/recordOf/entries'),
@@ -548,7 +547,7 @@ void main() {
     test('keys of 1 to 64 code points are read; others are refused', () {
       final longest = '🙂' * 64; // 64 code points, 128 UTF-16 units
       expect(
-        parseDecoded({
+        expressionOf({
           'recordOf': {
             'entries': {longest: 'x'},
           },
@@ -556,7 +555,7 @@ void main() {
         equals(RecordOf(entries: {RecordKey.of(longest): Literal(Text('x'))})),
       );
       expect(
-        () => parseDecoded({
+        () => expressionOf({
           'recordOf': {
             'entries': {'a' * 65: 'x'},
           },
@@ -564,7 +563,7 @@ void main() {
         refusedAt('/recordOf/entries/${'a' * 65}'),
       );
       expect(
-        () => parseDecoded({
+        () => expressionOf({
           'recordOf': {
             'entries': {'': 'x'},
           },
@@ -575,7 +574,7 @@ void main() {
 
     test('a bad entry is refused under its key, with ~ and / escaped', () {
       expect(
-        () => parseDecoded({
+        () => expressionOf({
           'recordOf': {
             'entries': {
               'ok': 'fine',
@@ -608,7 +607,7 @@ void main() {
 
       for (final json in refused) {
         expect(
-          () => parseDecoded(json),
+          () => expressionOf(json),
           throwsFormatException,
           reason: '$json',
         );
@@ -702,7 +701,7 @@ void main() {
 
     test('parseDecoded reads every kind back as an equal expression', () {
       for (final e in every) {
-        expect(parseDecoded(e.toJson()), equals(e), reason: '${e.toJson()}');
+        expect(expressionOf(e.toJson()), equals(e), reason: '${e.toJson()}');
       }
     });
 
@@ -747,21 +746,20 @@ void main() {
 
     test('fromJson reads every kind back as an equal value', () {
       for (final v in every) {
-        expect(Value.fromJson(v.toJson()), equals(v), reason: '${v.toJson()}');
+        expect(valueOf(v.toJson()), equals(v), reason: '${v.toJson()}');
       }
     });
 
-    test('fromJson reads JSON text a checked_json decode gave back', () {
+    test('fromJson reads the JsonValue checked_json decodes from text', () {
       for (final v in every) {
         final text = jsonEncode(v.toJson());
-        expect(
-          Value.fromJson(
-            decodeJsonRefusingDuplicateKeysAndUnsafeIntegers(text),
-          ),
-          equals(v),
-          reason: text,
-        );
+        expect(Value.fromJson(JsonValue.decode(text)), equals(v), reason: text);
       }
+    });
+
+    test('a name and a key print as the text they hold', () {
+      expect('${ParameterName.of('title')}', 'title');
+      expect('${RecordKey.of('n')}', 'n');
     });
 
     test('toJson writes the JSON a reader expects', () {
@@ -777,7 +775,7 @@ void main() {
     });
 
     test('3.0 reads as the whole number 3', () {
-      expect(Value.fromJson(3.0), equals(WholeNumber.of(3)));
+      expect(valueOf(3.0), equals(WholeNumber.of(3)));
     });
 
     test('the same object is data as a value and an operation as an '
@@ -786,7 +784,7 @@ void main() {
         'lower': {'text': 'A'},
       };
       expect(
-        Value.fromJson(json),
+        valueOf(json),
         equals(
           RecordValue({
             RecordKey.of('lower'): RecordValue({
@@ -795,7 +793,7 @@ void main() {
           }),
         ),
       );
-      expect(parseDecoded(json), equals(Lower(text: Literal(Text('A')))));
+      expect(expressionOf(json), equals(Lower(text: Literal(Text('A')))));
     });
 
     test('refuses what is not a value, saying where', () {
@@ -815,7 +813,7 @@ void main() {
       ];
       for (final (json, at) in refused) {
         expect(
-          () => Value.fromJson(json),
+          () => valueOf(json),
           throwsA(
             isA<FormatException>().having(
               (e) => e.message,
@@ -853,12 +851,12 @@ void main() {
     test('parse and Value.fromJson refuse text over the cap where it is', () {
       final long = 'a' * (Text.maxLength + 1);
       expect(
-        () => parseDecoded({
+        () => expressionOf({
           'lower': {'text': long},
         }),
         refusedAt('/lower/text'),
       );
-      expect(() => Value.fromJson([long]), refusedAt('/0'));
+      expect(() => valueOf([long]), refusedAt('/0'));
     });
 
     test('a list or record value holds up to 100, as ListOf and RecordOf', () {
@@ -872,11 +870,11 @@ void main() {
       expect(RecordValue.withEntries(entries), isNull);
       expect(() => RecordValue(entries), throwsArgumentError);
       expect(
-        () => Value.fromJson({'xs': texts.map((t) => t.text).toList()}),
+        () => valueOf({'xs': texts.map((t) => t.text).toList()}),
         refusedAt('/xs'),
       );
       expect(
-        () => Value.fromJson({for (final k in entries.keys) k.key: 1}),
+        () => valueOf({for (final k in entries.keys) k.key: 1}),
         refusedAt(''),
       );
     });
@@ -916,9 +914,9 @@ void main() {
         return json;
       }
 
-      expect(parseDecoded(lowersJson(31)).depth, 32);
+      expect(expressionOf(lowersJson(31)).depth, 32);
       // Refused on the way down, at the operand that would be level 33.
-      expect(() => parseDecoded(lowersJson(32)), refusedAt('/lower/text' * 32));
+      expect(() => expressionOf(lowersJson(32)), refusedAt('/lower/text' * 32));
     });
 
     test('a value nests up to 32 levels', () {
@@ -930,45 +928,44 @@ void main() {
         return json;
       }
 
-      expect(Value.fromJson(nested(32)).depth, 32);
-      expect(() => Value.fromJson(nested(33)), refusedAt('/0' * 32));
+      expect(valueOf(nested(32)).depth, 32);
+      expect(() => valueOf(nested(33)), refusedAt('/0' * 32));
     });
 
-    test(
-      'input nested far past the limit is refused, not a stack overflow',
-      () {
-        // jsonDecode has no nesting limit, so a caller can hand over any depth.
-        const deep = 100000;
-        final list = jsonDecode('[' * deep + ']' * deep);
-        expect(() => Value.fromJson(list), refusedAt('/0' * 32));
+    test('the deepest JsonValue checked_json builds is refused at 32', () {
+      // jsonDecode has no nesting limit, but no JsonValue nests past
+      // jsonObjectNestingLimit, so that is the deepest input a reader meets.
+      String nestedText(int levels) => '[' * levels + ']' * levels;
+      final deepest = JsonValue.decode(nestedText(jsonObjectNestingLimit));
+      expect(() => Value.fromJson(deepest), refusedAt('/0' * 32));
+      expect(
+        () => JsonValue.decode(nestedText(jsonObjectNestingLimit + 1)),
+        throwsFormatException,
+      );
 
-        Object? lowers = 'A';
-        for (var i = 0; i < deep; i++) {
-          lowers = {
-            'lower': {'text': lowers},
-          };
-        }
-        // checked_json refuses an object nested past 512 levels before this
-        // package reads it; either way it is a refusal, not a crash.
-        expect(() => parseDecoded(lowers), throwsFormatException);
-      },
-    );
+      // Each lower is two objects deep.
+      const lowerCount = jsonObjectNestingLimit ~/ 2;
+      final lowers = JsonValue.decode(
+        '${'{"lower": {"text": ' * lowerCount}"A"${'}}' * lowerCount}',
+      );
+      expect(() => parseDecoded(lowers), refusedAt('/lower/text' * 32));
+    });
 
     test('a tree holds up to 10,000 nodes', () {
       // 1 outer list + 100 inner lists, each 1 + width texts.
       List<List<String>> grid(int width) => [
         for (var i = 0; i < 100; i++) [for (var j = 0; j < width; j++) 'x'],
       ];
-      expect(Value.fromJson(grid(98)).nodeCount, 1 + 100 * 99);
-      expect(() => Value.fromJson(grid(99)), refusedAt(''));
+      expect(valueOf(grid(98)).nodeCount, 1 + 100 * 99);
+      expect(() => valueOf(grid(99)), refusedAt(''));
 
       Object listOf(Object items) => {
         'listOf': {'items': items},
       };
       Object gridExpression(int width) =>
           listOf([for (final row in grid(width)) listOf(row)]);
-      expect(parseDecoded(gridExpression(98)).nodeCount, 1 + 100 * 99);
-      expect(() => parseDecoded(gridExpression(99)), refusedAt('/listOf'));
+      expect(expressionOf(gridExpression(98)).nodeCount, 1 + 100 * 99);
+      expect(() => expressionOf(gridExpression(99)), refusedAt('/listOf'));
     });
 
     test('every node with children refuses a tree past the limits', () {
@@ -1034,7 +1031,7 @@ void main() {
       expect(ListValue(sixtyFour).codePointCount, BoundedTree.maxCodePoints);
       expect(ListValue.withItems([...sixtyFour, Text('a')]), isNull);
       expect(
-        () => Value.fromJson([for (var i = 0; i < 65; i++) full.text]),
+        () => valueOf([for (var i = 0; i < 65; i++) full.text]),
         refusedAt(''),
       );
     });
@@ -1052,16 +1049,13 @@ void main() {
       expect(Literal(Text('😀b')).codePointCount, 2);
     });
 
-    test('a reader stops within one child of a tree limit', () {
-      // One group is 1 + 98 * 101 = 9,899 nodes, within the limit, and the
-      // same group object is shared 100 times: a small input that would be
-      // ~1,000,000 nodes if every child were read before the parent refused.
+    test('a tree of groups each within the limits is refused at the top', () {
+      // One group is 1 + 98 * 101 = 9,899 nodes, within the limit; two are
+      // past it, so the refusal names the list that holds them.
       final group = [
         for (var i = 0; i < 98; i++) List<Object?>.filled(100, true),
       ];
-      final shared = _ReadCountingList(List<Object?>.filled(100, group));
-      expect(() => Value.fromJson(shared), refusedAt(''));
-      expect(shared.reads, 2);
+      expect(() => valueOf(List<Object?>.filled(100, group)), refusedAt(''));
 
       final groupExpression = {
         'listOf': {
@@ -1073,10 +1067,8 @@ void main() {
           ],
         },
       };
-      // checked_json copies an object's lists before this package reads
-      // them, so reads can't be counted here; the refusal is the same one.
       expect(
-        () => parseDecoded({
+        () => expressionOf({
           'listOf': {'items': List<Object?>.filled(100, groupExpression)},
         }),
         refusedAt('/listOf'),
@@ -1207,26 +1199,8 @@ void main() {
   });
 }
 
-/// A list that counts how many of its items have been read.
-final class _ReadCountingList extends ListBase<Object?> {
-  _ReadCountingList(this._items);
+/// The expression [json], a plain value as Dart writes one, spells.
+Expression expressionOf(Object? json) => parseDecoded(JsonValue.parse(json));
 
-  final List<Object?> _items;
-  var reads = 0;
-
-  @override
-  int get length => _items.length;
-
-  @override
-  set length(int newLength) => throw UnsupportedError('read-only');
-
-  @override
-  Object? operator [](int index) {
-    reads++;
-    return _items[index];
-  }
-
-  @override
-  void operator []=(int index, Object? value) =>
-      throw UnsupportedError('read-only');
-}
+/// The value [json], a plain value as Dart writes one, holds.
+Value valueOf(Object? json) => Value.fromJson(JsonValue.parse(json));

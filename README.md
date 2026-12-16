@@ -14,11 +14,13 @@ nothing but `checked_json`.
 ## JSON means text
 
 Here "JSON" is the text, never the decoded maps and lists. `parse` takes a
-`String` of JSON; `parseDecoded` takes a value something else already
-decoded, such as an expression inside a larger document.
+`String` of JSON; `parseDecoded` takes a checked_json `JsonValue` something
+else already decoded, such as an expression inside a larger document
+(`document.value('when')`). `Value.fromJson` takes a `JsonValue` too.
 
-`toJson` writes an expression back, in the decoded form `parseDecoded`
-reads: `parseDecoded(e.toJson()) == e` for every expression. A program that
+`toJson` writes an expression back as plain decoded JSON, which
+`JsonValue.parse` turns into the `JsonValue` that `parseDecoded` reads:
+`parseDecoded(JsonValue.parse(e.toJson())) == e` for every expression. A program that
 writes expressions inside its own documents calls it, so this package is the
 only writer of the format as well as its only reader.
 
@@ -106,8 +108,9 @@ limit or operation says which it uses, and never says "characters".
   per code point: each one maps through TEL's own one-to-one table, Unicode
   18.0.0's simple lowercase, without normalizing, so a decomposed `é` lowers
   to a decomposed `é`. The special cases that change a character's length
-  or depend on its neighbours (`İ` → `i̇`, a final `Σ` → `ς`) are not used:
-  `İ` lowers to `i`, and every `Σ` to `σ`.
+  or depend on its neighbours (`İ` → `i` followed by U+0307 COMBINING DOT
+  ABOVE, a final `Σ` → `ς`) are not used: `İ` lowers to `i`, and every `Σ`
+  to `σ`.
 
 The Unicode version is part of what an expression means. Where characters
 split into clusters, and what a character lowers to, can change between
