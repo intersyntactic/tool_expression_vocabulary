@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.4.0
+
+Breaking.
+
+- `Text`, `ParameterName` and `RecordKey` refuse a lone surrogate or a
+  noncharacter, by checked_json's `isInterchangeText`. checked_json already
+  refused them in JSON, so only a value built in Dart changes: it was built
+  and then threw when written, and now `parse` gives null and the
+  constructor throws an `ArgumentError`.
+- `ParameterName.limits` and `RecordKey.limits` are now `.rules`, and
+  `Text.rules` is new; each names every rule the type keeps. `Text`'s
+  `ArgumentError` names its value.
+- `TreeSize` is no longer exported. Nothing outside this package used it.
+- checked_json ^0.7.5.
+
 ## 0.3.0
 
 Breaking.

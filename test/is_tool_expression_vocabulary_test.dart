@@ -415,7 +415,8 @@ void main() {
           isA<ArgumentError>().having(
             (e) => e.message,
             'message',
-            'must be 1 to 30 grapheme clusters and at most 120 code points',
+            'must be 1 to 30 grapheme clusters and at most 120 code points, '
+                'with no lone surrogate or noncharacter',
           ),
         ),
       );
@@ -731,7 +732,7 @@ void main() {
             'message',
             startsWith(
               'key must be 1 to 64 grapheme clusters and at most 256 '
-              'code points, at: ',
+              'code points, with no lone surrogate or noncharacter, at: ',
             ),
           ),
         ),
@@ -1013,6 +1014,56 @@ void main() {
       expect(() => Text('a' * (Text.maxLength + 1)), throwsArgumentError);
     });
 
+    test('text, names and keys refuse what JSON cannot write', () {
+      // A lone high surrogate, a lone low one, a noncharacter in the
+      // U+FDD0 block, and the last two code points of plane 0 and plane 16.
+      const refused = [
+        '\uD800',
+        'a\uDC00',
+        'x\uFDD0',
+        '\uFFFE',
+        '\uFFFF',
+        '\u{10FFFF}',
+      ];
+      for (final s in refused) {
+        expect(Text.parse(s), isNull, reason: s.codeUnits.toString());
+        expect(ParameterName.parse(s), isNull, reason: s.codeUnits.toString());
+        expect(RecordKey.parse(s), isNull, reason: s.codeUnits.toString());
+      }
+      expect(
+        () => ParameterReference(parameter: ParameterName.of('\uD800')),
+        throwsA(
+          isA<ArgumentError>().having(
+            (e) => e.message,
+            'message',
+            ParameterName.rules,
+          ),
+        ),
+      );
+      expect(
+        () => Text('\uFFFF'),
+        throwsA(
+          isA<ArgumentError>().having(
+            (e) => e.message,
+            'message',
+            'must be at most 16384 code points, '
+                'with no lone surrogate or noncharacter',
+          ),
+        ),
+      );
+      expect(() => RecordKey.of('\uDFFF'), throwsArgumentError);
+    });
+
+    test('a whole surrogate pair, and U+FFFD, are text like any other', () {
+      for (final s in ['\u{1F600}', '\uFFFD', '\uFDCF', '\uFDF0']) {
+        expect(Text.parse(s), isNotNull, reason: s.codeUnits.toString());
+        expect(ParameterName.parse(s), isNotNull);
+        expect(RecordKey.parse(s), isNotNull);
+      }
+      final record = RecordValue({RecordKey.of('\u{1F600}'): Text('\uFFFD')});
+      expect(valueOf(record.toJson()), record);
+    });
+
     test('text counts code points, not UTF-16 code units', () {
       // Each emoji is 1 code point written as 2 UTF-16 code units.
       expect(Text.parse('😀' * Text.maxLength), isNotNull);
@@ -1263,111 +1314,6 @@ void main() {
       ]);
       expect(wide.nodeCount, 201);
       expect(ListValue.withItems([for (var i = 0; i < 50; i++) wide]), isNull);
-    });
-  });
-
-  group('tree sizes', () {
-    test('a leaf\'s size is the size of the value it stands for', () {
-      expect(TreeSize.of(WholeNumber.of(7)), TreeSize.wholeNumber);
-      expect(TreeSize.of(const Boolean(true)), TreeSize.boolean);
-      expect(TreeSize.of(Text('héllo 🌍')), TreeSize.text(7));
-    });
-
-    test('a parent over sizes is the size of the parent built', () {
-      final record = RecordValue({
-        RecordKey.of('name'): Text('report'),
-        RecordKey.of('tags'): ListValue([Text('a'), Text('bc')]),
-        RecordKey.of('n'): WholeNumber.of(3),
-      });
-      final size = TreeSize.parentOf(
-        [
-          TreeSize.text(6),
-          TreeSize.parentOf([TreeSize.text(1), TreeSize.text(2)]),
-          TreeSize.wholeNumber,
-        ],
-        ownCodePoints: [
-          'name',
-          'tags',
-          'n',
-        ].map((k) => RecordKey.of(k).codePointCount).fold(0, (a, b) => a + b),
-      );
-      expect(size, TreeSize.of(record));
-    });
-
-    test('copies of one child are the size of the list built from them', () {
-      final item = ListValue([Text('xyz'), WholeNumber.of(1)]);
-      final list = ListValue(List.filled(40, item));
-      expect(TreeSize.parentOfCopies(40, TreeSize.of(item)), TreeSize.of(list));
-      expect(
-        TreeSize.parentOfCopies(40, TreeSize.of(item)),
-        TreeSize.parentOf(List.filled(40, TreeSize.of(item))),
-      );
-    });
-
-    test('no copies, or no children, is a leaf: one node, one level', () {
-      final empty = TreeSize.of(ListValue([]));
-      expect(TreeSize.parentOfCopies(0, TreeSize.text(500)), empty);
-      expect(TreeSize.parentOf([]), empty);
-      expect(
-        TreeSize.parentOfCopies(0, TreeSize.text(500), ownCodePoints: 4),
-        TreeSize.text(4),
-      );
-    });
-
-    test('a size past the limits keeps its count and names the limit '
-        'in the words a refusal uses', () {
-      final wide = ListValue([
-        for (var i = 0; i < 100; i++) ListValue([Text('x')]),
-      ]);
-      final size = TreeSize.parentOfCopies(50, TreeSize.of(wide));
-      expect(size.nodeCount, 1 + 50 * 201);
-      expect(size.limitPassed, 'holds more than 10000 nodes');
-      expect(
-        () => ListValue(List.filled(50, wide)),
-        throwsA(
-          isA<ArgumentError>().having(
-            (e) => e.message,
-            'message',
-            size.limitPassed,
-          ),
-        ),
-      );
-      expect(TreeSize.of(wide).limitPassed, isNull);
-      expect(
-        TreeSize.text(BoundedTree.maxCodePoints + 1).limitPassed,
-        'holds more than 1048576 code points of text',
-      );
-    });
-
-    test('copies nested past 64 bits stop at the ceiling', () {
-      var size = TreeSize.text(Text.maxLength);
-      for (var level = 0; level < 32; level++) {
-        size = TreeSize.parentOfCopies(ListValue.maxItems, size);
-      }
-      expect(size.nodeCount, TreeSize.ceiling);
-      expect(size.codePointCount, TreeSize.ceiling);
-      expect(size.depth, 33);
-      expect(size.limitPassed, 'nests deeper than 32 levels');
-
-      final summed = TreeSize.parentOf([size, size, size]);
-      expect(summed.nodeCount, TreeSize.ceiling);
-      expect(summed.codePointCount, TreeSize.ceiling);
-
-      final squared = TreeSize.parentOfCopies(TreeSize.ceiling, size);
-      expect(squared.nodeCount, TreeSize.ceiling);
-      expect(squared.codePointCount, TreeSize.ceiling);
-    });
-
-    test('a negative count is refused', () {
-      expect(() => TreeSize.text(-1), throwsArgumentError);
-      expect(
-        () => TreeSize.parentOfCopies(-1, TreeSize.boolean),
-        throwsArgumentError,
-      );
-      expect(
-        () => TreeSize.parentOf([], ownCodePoints: -1),
-        throwsArgumentError,
-      );
     });
   });
 }

@@ -109,6 +109,13 @@ says which it uses, and never says "characters".
   One cluster can hold any number of code points, so each name also has a
   ceiling in code points, checked first: 120 for a `ParameterName`
   (`maxCodePoints`), 256 for a `RecordKey`.
+- **Every text, name and key is text JSON can write**: no lone surrogate
+  (half of a UTF-16 pair, which UTF-8 cannot hold) and no noncharacter
+  (U+FDD0 to U+FDEF, and the last two code points of each plane). The rule
+  is checked_json's `isInterchangeText`, the one it refuses to read or write
+  JSON without, so a value built in Dart is refused when it is built rather
+  than when it is written. Each type's refusal names its rules
+  (`Text.rules`, `ParameterName.rules`, `RecordKey.rules`).
 - **This package's size limits count code points**: a `Text` is at most
   16,384 (`Text.maxLength`), and a tree's text at most 1,048,576. A
   code point is one Unicode number, so `é` written as one precomposed
@@ -169,16 +176,6 @@ can't pass them: the list that would is refused when it is built.
 `parse` and `Value.fromJson` refuse a tree past a limit at the node that
 passes it. Depth is refused on the way down, so reading input nested far
 deeper than 32 levels is a refusal, never a stack overflow.
-
-To check a tree against the limits before building it, as a schema for
-values does, work out its `TreeSize` from the sizes of its parts:
-`TreeSize.text(n)`, `TreeSize.wholeNumber` and `TreeSize.boolean` for
-leaves, `TreeSize.parentOf` for a list or record over listed parts (a
-record's own code points are its keys', `RecordKey.codePointCount`), and
-`TreeSize.parentOfCopies` for up to n copies of one part without listing
-them. A size can be past the limits; its `limitPassed` names the limit in
-the words a refusal uses, or is null. Each count stops at `TreeSize.ceiling`
-(2^50), so copies nested many levels deep never overflow.
 
 ## Refusals
 

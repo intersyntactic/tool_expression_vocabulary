@@ -56,12 +56,9 @@ RecordValue _readRecord(JsonObject o, String at, int levelsLeft) {
       ));
 }
 
-/// [text] as a [Text], refused when it is over [Text.maxLength] code points.
+/// [text] as a [Text], refused when it breaks [Text.rules].
 Text readText(String text, String at) =>
-    Text.parse(text) ??
-    (throw FormatException(
-      'text is over ${Text.maxLength} code points, at: $at',
-    ));
+    Text.parse(text) ?? (throw FormatException('text ${Text.rules}, at: $at'));
 
 /// [n] as a [WholeNumber]: `3`, or `3.0` as checked_json's [wholeNumber]
 /// reads one, but never `3.5`, and never past ±[WholeNumber.max].
@@ -75,7 +72,7 @@ WholeNumber readWholeNumber(num n, String at) =>
     ));
 
 /// [key] as a [RecordKey], refused when it breaks
-/// [RecordKey.limits].
+/// [RecordKey.rules].
 RecordKey readRecordKey(String key, String at) =>
     RecordKey.parse(key) ??
-    (throw FormatException('key ${RecordKey.limits}, at: $at'));
+    (throw FormatException('key ${RecordKey.rules}, at: $at'));

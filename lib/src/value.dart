@@ -3,6 +3,7 @@ import 'package:checked_json/checked_json.dart';
 import 'bounded_tree.dart';
 import 'entries_equal.dart';
 import 'items_equal.dart';
+import 'text_rules.dart';
 import 'read_value.dart';
 import 'record_key.dart';
 
@@ -58,7 +59,7 @@ final class Boolean extends LiteralValue {
   int get hashCode => value.hashCode;
 }
 
-/// A piece of text, at most [maxLength] code points.
+/// A piece of text: at most [maxLength] code points, and [isInterchangeText].
 final class Text extends LiteralValue {
   const Text._(this.text, this.codePointCount);
 
@@ -66,20 +67,23 @@ final class Text extends LiteralValue {
   /// a text is at most 64 KiB.
   static const maxLength = 16384;
 
-  /// The text [text], or null when it is over [maxLength] code points.
+  /// The text [text], or null when it breaks [rules].
   static Text? parse(String text) {
     // A code point is 1 or 2 UTF-16 code units, so a text this long is over
     // without counting.
     if (text.length > maxLength * 2) return null;
     final codePoints = text.runes.length;
-    return codePoints <= maxLength ? Text._(text, codePoints) : null;
+    if (codePoints > maxLength || !isInterchangeText(text)) return null;
+    return Text._(text, codePoints);
   }
 
-  /// The text [text]. An [ArgumentError] when it is over [maxLength] code
-  /// points.
+  /// The text [text]. An [ArgumentError] when it breaks [rules].
   factory Text(String text) =>
-      parse(text) ??
-      (throw ArgumentError('is over $maxLength code points', 'text'));
+      parse(text) ?? (throw ArgumentError.value(text, 'text', rules));
+
+  /// The rules a text keeps, in the words a refusal uses.
+  static const rules =
+      'must be at most $maxLength code points, with $noRefusedCharacters';
 
   final String text;
 

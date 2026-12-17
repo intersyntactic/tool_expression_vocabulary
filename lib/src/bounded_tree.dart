@@ -22,127 +22,41 @@ abstract interface class BoundedTree {
 }
 
 /// A tree's size: its nodes, its levels and the code points of its text.
-///
-/// A size can be worked out without building the tree, from the sizes of
-/// its parts, and can be past [BoundedTree]'s limits, so a caller can say by
-/// how much. Each count stops at [ceiling], so sizes multiplied through many
-/// levels of copies never overflow.
-final class TreeSize {
-  const TreeSize._(this.nodeCount, this.depth, this.codePointCount);
+typedef TreeSize = ({int nodeCount, int depth, int codePointCount});
 
-  /// The most any count in a size reaches: 2^50, far past every limit of
-  /// [BoundedTree]'s and exact as a double on the web.
-  static const ceiling = 1125899906842624;
-
-  /// The size of a [WholeNumber]: one node and no text.
-  static const wholeNumber = TreeSize._(1, 1, 0);
-
-  /// The size of a [Boolean]: one node and no text.
-  static const boolean = TreeSize._(1, 1, 0);
-
-  /// The size of [tree].
-  factory TreeSize.of(BoundedTree tree) =>
-      _counted(tree.nodeCount, tree.depth, tree.codePointCount);
-
-  /// The size of a [Text] of [codePointCount] code points: one node holding
-  /// that text. An [ArgumentError] when [codePointCount] is negative.
-  factory TreeSize.text(int codePointCount) =>
-      _counted(1, 1, _notNegative(codePointCount, 'codePointCount'));
-
-  /// The size of a node over [children] that holds [ownCodePoints] code
-  /// points of text itself, such as its record keys. With no children it is
-  /// one level deep, as an empty list is. An [ArgumentError] when
-  /// [ownCodePoints] is negative.
-  factory TreeSize.parentOf(
-    Iterable<TreeSize> children, {
-    int ownCodePoints = 0,
-  }) {
-    var nodeCount = 1;
-    var deepestChild = 0;
-    var codePointCount = _notNegative(ownCodePoints, 'ownCodePoints');
-    for (final child in children) {
-      nodeCount = _sum(nodeCount, child.nodeCount);
-      codePointCount = _sum(codePointCount, child.codePointCount);
-      if (child.depth > deepestChild) deepestChild = child.depth;
-    }
-    return _counted(nodeCount, deepestChild + 1, codePointCount);
+/// The size of a node over [children] that holds [ownCodePoints] code points
+/// of text itself. Each child was built within the limits, so no count comes
+/// near overflowing.
+TreeSize _sizeOver(Iterable<BoundedTree> children, int ownCodePoints) {
+  var nodeCount = 1;
+  var deepestChild = 0;
+  var codePointCount = ownCodePoints;
+  for (final child in children) {
+    nodeCount += child.nodeCount;
+    codePointCount += child.codePointCount;
+    if (child.depth > deepestChild) deepestChild = child.depth;
   }
-
-  /// The size of a node over [count] children each of size [child], without
-  /// listing them, holding [ownCodePoints] code points of text itself. With
-  /// a [count] of 0 it is one level deep and [child] adds nothing. An
-  /// [ArgumentError] when [count] or [ownCodePoints] is negative.
-  factory TreeSize.parentOfCopies(
-    int count,
-    TreeSize child, {
-    int ownCodePoints = 0,
-  }) {
-    _notNegative(count, 'count');
-    _notNegative(ownCodePoints, 'ownCodePoints');
-    if (count == 0) return _counted(1, 1, ownCodePoints);
-    return _counted(
-      _sum(1, _product(count, child.nodeCount)),
-      child.depth + 1,
-      _sum(ownCodePoints, _product(count, child.codePointCount)),
-    );
-  }
-
-  static TreeSize _counted(int nodeCount, int depth, int codePointCount) =>
-      TreeSize._(_capped(nodeCount), _capped(depth), _capped(codePointCount));
-
-  static int _notNegative(int n, String name) =>
-      n < 0 ? throw ArgumentError.value(n, name, 'is negative') : n;
-
-  static int _capped(int n) => n > ceiling ? ceiling : n;
-
-  // Both are at most [ceiling], so their sum fits before it is capped.
-  static int _sum(int a, int b) => _capped(a + b);
-
-  static int _product(int count, int n) =>
-      n > ceiling ~/ count ? ceiling : count * n;
-
-  /// How many nodes the tree holds, counting its root.
-  final int nodeCount;
-
-  /// How many levels the tree nests, 1 when it has no children.
-  final int depth;
-
-  /// How many code points of text the tree holds.
-  final int codePointCount;
-
-  /// Which of [BoundedTree]'s limits this size passes, in the words a
-  /// refusal uses, or null when it is within all of them.
-  String? get limitPassed {
-    if (depth > BoundedTree.maxDepth) {
-      return 'nests deeper than ${BoundedTree.maxDepth} levels';
-    }
-    if (nodeCount > BoundedTree.maxNodes) {
-      return 'holds more than ${BoundedTree.maxNodes} nodes';
-    }
-    if (codePointCount > BoundedTree.maxCodePoints) {
-      return 'holds more than ${BoundedTree.maxCodePoints} code points of text';
-    }
-    return null;
-  }
-
-  @override
-  bool operator ==(Object other) =>
-      other is TreeSize &&
-      other.nodeCount == nodeCount &&
-      other.depth == depth &&
-      other.codePointCount == codePointCount;
-
-  @override
-  int get hashCode => Object.hash(nodeCount, depth, codePointCount);
-
-  @override
-  String toString() =>
-      'TreeSize(nodeCount: $nodeCount, depth: $depth, '
-      'codePointCount: $codePointCount)';
+  return (
+    nodeCount: nodeCount,
+    depth: deepestChild + 1,
+    codePointCount: codePointCount,
+  );
 }
 
-TreeSize _sizeOver(Iterable<BoundedTree> children, int ownCodePoints) =>
-    TreeSize.parentOf(children.map(TreeSize.of), ownCodePoints: ownCodePoints);
+/// Which of [BoundedTree]'s limits [size] passes, in the words a refusal
+/// uses, or null when it is within all of them.
+String? _limitPassed(TreeSize size) {
+  if (size.depth > BoundedTree.maxDepth) {
+    return 'nests deeper than ${BoundedTree.maxDepth} levels';
+  }
+  if (size.nodeCount > BoundedTree.maxNodes) {
+    return 'holds more than ${BoundedTree.maxNodes} nodes';
+  }
+  if (size.codePointCount > BoundedTree.maxCodePoints) {
+    return 'holds more than ${BoundedTree.maxCodePoints} code points of text';
+  }
+  return null;
+}
 
 /// The size of a node over [children] that holds [ownCodePoints] code points
 /// of text itself, such as its record keys, or null when it is past one of
@@ -152,7 +66,7 @@ TreeSize? measureParent(
   int ownCodePoints = 0,
 }) {
   final size = _sizeOver(children, ownCodePoints);
-  return size.limitPassed == null ? size : null;
+  return _limitPassed(size) == null ? size : null;
 }
 
 /// Which of [BoundedTree]'s limits a node over [children] passes, for a
@@ -161,7 +75,7 @@ String overTreeLimits(
   Iterable<BoundedTree> children, {
   int ownCodePoints = 0,
 }) =>
-    _sizeOver(children, ownCodePoints).limitPassed ??
+    _limitPassed(_sizeOver(children, ownCodePoints)) ??
     'holds more than ${BoundedTree.maxCodePoints} code points of text';
 
 /// Refuses, at the JSON Pointer [at], a node whose [children] read so far

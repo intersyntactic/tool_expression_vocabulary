@@ -150,7 +150,7 @@ ParameterReference _parseParameterReference(JsonObject o, String at) {
 
   if (parameterName == null) {
     throw FormatException(
-      'parameter ${ParameterName.limits}, at: $at/parameter',
+      'parameter ${ParameterName.rules}, at: $at/parameter',
     );
   }
 
