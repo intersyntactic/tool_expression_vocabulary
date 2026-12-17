@@ -17,7 +17,7 @@ sealed class Value implements BoundedTree {
   /// This reads data, never an expression: `{"lower": {"text": "A"}}` is a
   /// [RecordValue] with one entry, not an operation. A [FormatException],
   /// naming where as a JSON Pointer, for null, a fraction, a number past
-  /// ±[WholeNumber.max], text over [Text.maxLength] code points, an array or
+  /// ±[WholeNumber.max], text that breaks [Text.rules], an array or
   /// object over its cap, an object key that isn't a [RecordKey], or a tree
   /// past [BoundedTree]'s limits.
   factory Value.fromJson(JsonValue json) => readValue(json, '');
@@ -79,7 +79,7 @@ final class Text extends LiteralValue {
 
   /// The text [text]. An [ArgumentError] when it breaks [rules].
   factory Text(String text) =>
-      parse(text) ?? (throw ArgumentError.value(text, 'text', rules));
+      parse(text) ?? (throw ArgumentError(rules, 'text'));
 
   /// The rules a text keeps, in the words a refusal uses.
   static const rules =

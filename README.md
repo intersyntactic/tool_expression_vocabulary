@@ -112,9 +112,10 @@ says which it uses, and never says "characters".
 - **Every text, name and key is text JSON can write**: no lone surrogate
   (half of a UTF-16 pair, which UTF-8 cannot hold) and no noncharacter
   (U+FDD0 to U+FDEF, and the last two code points of each plane). The rule
-  is checked_json's `isInterchangeText`, the one it refuses to read or write
-  JSON without, so a value built in Dart is refused when it is built rather
-  than when it is written. Each type's refusal names its rules
+  is checked_json's `isInterchangeText`. checked_json never hands such text
+  over from JSON (it refuses it, or replaces each such character with
+  U+FFFD when asked to), and refuses to write it, so a value built in Dart
+  is refused when it is built rather than when it is written. Each type's refusal names its rules
   (`Text.rules`, `ParameterName.rules`, `RecordKey.rules`).
 - **This package's size limits count code points**: a `Text` is at most
   16,384 (`Text.maxLength`), and a tree's text at most 1,048,576. A
